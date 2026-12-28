@@ -60,6 +60,20 @@ Open `live/index.html` directly in Chrome (or append `?scene=jurassic`, `?scene=
 <p align="center">
   <img src="docs/biomes.png" alt="Monsterrarium — 9 Live 3D Biomes" width="100%" />
 </p>
+
+#### Enclosures & Apex Predators
+
+<p align="center">
+  <img src="docs/tanks/01_tropical_riverbed.png" alt="Tropical Riverbed — Plesioth" width="100%" /><br/>
+  <img src="docs/tanks/02_deserted_shoreline.png" alt="Deserted Shoreline — Lagiacrus" width="100%" /><br/>
+  <img src="docs/tanks/03_oriental_streams.png" alt="Oriental Streams — Mizutsune" width="100%" /><br/>
+  <img src="docs/tanks/04_desert_oasis.png" alt="Desert Oasis — Daimyo Hermitaur" width="100%" /><br/>
+  <img src="docs/tanks/05_ancient_jungle.png" alt="Ancient Jungle — Nargacuga" width="100%" /><br/>
+  <img src="docs/tanks/06_mountain_tundra.png" alt="Mountain Tundra — Blangonga" width="100%" /><br/>
+  <img src="docs/tanks/07_volcanic_outlands.png" alt="Volcanic Outlands — Brachydios" width="100%" /><br/>
+  <img src="docs/tanks/08_prehistoric_badlands.png" alt="Prehistoric Badlands — Glavenus" width="100%" />
+</p>
+
 1. **Tropical Riverbed** — *Plesioth* (deep underwater 4D navigation, beach ambush & drag-back, surfacing breath splashes)
 2. **Deserted Shoreline** — *Lagiacrus* (amphibious land↔sea transitions, ebb-and-flow beach waves, predatory dives)
 3. **Oriental Streams** — *Mizutsune* (directional flowing river, agile glide-chases & bank dives)
@@ -69,6 +83,17 @@ Open `live/index.html` directly in Chrome (or append `?scene=jurassic`, `?scene=
 7. **Volcanic Outlands** — *Brachydios* (heavy pounder smash-kills, glowing slime gloss)
 8. **Prehistoric Badlands** — *Glavenus* (massive theropod strides, heated tail-blade glow, Larinoth mid-tail grabs)
 9. **Test Field** — Multi-monster sandbox
+
+### 49 Food Species Roster
+
+<p align="center">
+  <img src="docs/foods/01_insects_crustaceans.png" alt="Insects & Crustaceans" width="100%" /><br/>
+  <img src="docs/foods/02_reptiles_1.png" alt="Reptiles Part I" width="100%" /><br/>
+  <img src="docs/foods/03_reptiles_2.png" alt="Reptiles Part II" width="100%" /><br/>
+  <img src="docs/foods/04_reptiles_3.png" alt="Reptiles Part III" width="100%" /><br/>
+  <img src="docs/foods/05_mammals_1.png" alt="Mammals Part I" width="100%" /><br/>
+  <img src="docs/foods/06_mammals_2.png" alt="Mammals Part II" width="100%" />
+</p>
 
 ### Real 3D Physics & Ecology
 - **3D Water & Viscous Blood (`water3d.js`, `blood3d.js`):** Real 3D SPH + Screen-Space Fluid Surface Reconstruction (SSFR) splashes, directional river flow, raindrop capillary ripples, +5% rain / +10% downpour water-level rise, and taxonomy-accurate blood (red vertebrate, green insect hemolymph, blue crustacean hemolymph) with persistent ground trails & rain wash-off.
