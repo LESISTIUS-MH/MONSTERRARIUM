@@ -22,27 +22,17 @@ I originally built this specifically for my 2008 square Samsung SyncMaster 720N 
 
 This repository is completely self contained. You don't need Node, npm, an external asset server, or any extra modding repos.
 
-**Option 1: One Click Windows Launcher (Recommended)**
+**Option 1: Double Click Launcher (Recommended)**
 
 1. Make sure you have **Google Chrome** installed.
 
-2. Clone this repo anywhere on your PC:
+2. Download or clone this repo anywhere on your PC:
 
 ```bash
 git clone https://github.com/LESISTIUS-MH/MONSTERRARIUM.git
 ```
 
-3. Open the folder:
-
-```bash
-cd MONSTERRARIUM
-```
-
-4. Run the launcher script:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Start-Aquarium.ps1
-```
+3. Open the `MONSTERRARIUM` folder and double click **`MONSTERRARIUM.exe`** (or run `Start-Aquarium.ps1` from PowerShell).
 
 This will automatically open Monsterrarium fullscreen on your secondary monitor (or in a clean, resizable window if you're on a single screen), starting in the Prehistoric Badlands tank or wherever you last left off.
 
