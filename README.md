@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Monsterrarium — Interaction, Observation, and Ecology" width="100%" />
+  <img src="docs/banner.png" alt="Monsterrarium — Interaction, Observation and Ecology" width="100%" />
 </p>
 
 # Monsterrarium
 
-> **Interaction, Observation, and Ecology**
+> **Interaction, Observation and Ecology**
 
 A standalone real-time 3D **Monster Hunter vivarium & desktop aquarium** built with Three.js (WebGL2), real 3D fluid & rigid-body physics, and authentic Monster Hunter models, rigs, animations, and ecology.
 
