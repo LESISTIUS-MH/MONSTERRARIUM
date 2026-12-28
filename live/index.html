@@ -55,16 +55,16 @@ const Q=new URLSearchParams(location.search),TEST=Q.has("test");
 // every tank: its button, monster (with the files it needs), food, and the light that belongs to its picture. soil = where blood sticks, in the monster's own measures
 // newer tanks are described in homes/<name>.js
 Object.assign(HOMES,{
- paludarium:{button:"Paludarium",beast:"Plesioth",files:["data_plesioth.js","plesioth.js"],make:(T,a)=>Plesioth.make(T,a),food:"Aptonoth",size:.55,
+ paludarium:{button:"Tropical Riverbed",beast:"Plesioth",files:["data_plesioth.js","plesioth.js"],make:(T,a)=>Plesioth.make(T,a),food:"Aptonoth",size:.55,
   ambient:{fish:["sardine","sardine","sardine","sardine","goldenfish","goldenfish","goldenfish","scatterfish","scatterfish","scatterfish","arowana","arowana"],turtle:1,fireflies:11},
   sun:[0xfff1dc,3.3,[-1.7,8.5,-.3],[-.1,1,-1.5]],hemi:[0xdfeee6,0x6b5a40,1.7],shade:0x14160c,dust:0xd8c8a4,animal:1.9,plant:2.1,soil:[{c:[0,2.45,5.8],s:[1.05,1.15,1.6]}]},
- desert:{button:"Desert terrarium",beast:"Daimyo Hermitaur",files:["data_daimyo.js","daimyo.js"],make:(T,a)=>Daimyo.make(T,a),food:"Apceros",size:.52,
+ desert:{button:"Desert Oasis",beast:"Daimyo Hermitaur",files:["data_daimyo.js","daimyo.js"],make:(T,a)=>Daimyo.make(T,a),food:"Apceros",size:.52,
   ambient:{fish:["goldenfish","goldenfish","sardine","sardine"],ground:["lizard","lizard","beetle"],spider:1,dragonfly:2,air:["eagle"],glowfly:5},
   sun:[0xffd9ae,3.6,[-3.4,8.2,.6],[.3,.8,-1.6]],hemi:[0xffe6c8,0x9a6238,1.1],shade:0x2a1006,dust:0xdc9d68,animal:1.25,plant:1.45,soil:[{c:[-.6,1.6,6.1],s:[1.7,1.5,2.3]},{c:[.6,1.6,6.1],s:[1.7,1.5,2.3]}]},
- jungle:{button:"Jungle terrarium",beast:"Nargacuga",files:["data_bullfango.js","data_nargacuga.js","prowler.js"],make:(T,a)=>Prowler.make(T,a,"nargacuga"),food:"Aptonoth or Bullfango",size:.55,
+ jungle:{button:"Ancient Jungle",beast:"Nargacuga",files:["data_bullfango.js","data_nargacuga.js","prowler.js"],make:(T,a)=>Prowler.make(T,a,"nargacuga"),food:"Aptonoth or Bullfango",size:.55,
   ambient:{fish:["arowana","arowana","trout","trout","trout"],turtle:1,ground:["frog","frog","toad","snail","beetle"],air:["parrot_green","parrot_red","toucan","butterfly","butterfly"],fireflies:9,glowfly:3},
   sun:[0xfff0d2,3.4,[-2.6,8.4,.4],[.2,.7,-1.5]],hemi:[0xd8ecd2,0x4c4426,1.5],shade:0x0e1208,dust:0x8a7450,animal:1.7,plant:2,soil:[{c:[0,3,6.2],s:[1.2,1.2,1.7]}]}});
-const MENU=[["paludarium","Paludarium","Plesioth"],["desert","Desert terrarium","Daimyo Hermitaur"],["jungle","Jungle terrarium","Nargacuga"],["tundra","Mountain tundra","Blangonga"],["volcano","Volcanic canyon","Brachydios"],["peaks","Misty peaks","Mizutsune"],["island","Deserted island","Lagiacrus"],["jurassic","Fossil jungle","Glavenus"],["field","Test field","You choose the monsters"]];   // the tank menu
+const MENU=[["paludarium","Tropical Riverbed","Plesioth"],["desert","Desert Oasis","Daimyo Hermitaur"],["jungle","Ancient Jungle","Nargacuga"],["tundra","Mountain Tundra","Blangonga"],["volcano","Volcanic Outlands","Brachydios"],["peaks","Oriental Streams","Mizutsune"],["island","Deserted Shoreline","Lagiacrus"],["jurassic","Prehistoric Badlands","Glavenus"],["field","Test Field","You choose the monsters"]];   // the tank menu
 
 let KIND=Q.get("scene")||"jurassic";if(!HOMES[KIND])KIND="paludarium";if(!Q.get("test"))localStorage.tank=KIND;
 const HOME=HOMES[KIND];if(Q.has("snow"))HOME.snow=Q.get("snow");const PAL=KIND==="paludarium",$=i=>document.getElementById(i),tip=$("tip");

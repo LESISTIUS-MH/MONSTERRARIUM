@@ -60,14 +60,14 @@ Open `live/index.html` directly in Chrome (or append `?scene=jurassic`, `?scene=
 <p align="center">
   <img src="docs/biomes.png" alt="Monsterrarium — 9 Live 3D Biomes" width="100%" />
 </p>
-1. **Paludarium** — *Plesioth* (deep underwater 4D navigation, beach ambush & drag-back, surfacing breath splashes)
-2. **Deserted Island** — *Lagiacrus* (amphibious land↔sea transitions, ebb-and-flow beach waves, predatory dives)
-3. **Misty Peaks** — *Mizutsune* (directional flowing river, agile glide-chases & bank dives)
-4. **Dunes / Desert** — *Daimyo Hermitaur* (sideways scuttle, dual-claw pick-apart, underwater floor-walking, shifting dry sand)
-5. **Flooded Jungle** — *Nargacuga* (nocturnal crouch-stalking, glowing fury eye trails, rock-den rain shelter)
-6. **Tundra** — *Blangonga* (snow accumulation, cold vapor breath, wind-driven snowfall)
-7. **Volcano** — *Brachydios* (heavy pounder smash-kills, glowing slime gloss)
-8. **Jurassic Frontier** — *Glavenus* (massive theropod strides, heated tail-blade glow, Larinoth mid-tail grabs)
+1. **Tropical Riverbed** — *Plesioth* (deep underwater 4D navigation, beach ambush & drag-back, surfacing breath splashes)
+2. **Deserted Shoreline** — *Lagiacrus* (amphibious land↔sea transitions, ebb-and-flow beach waves, predatory dives)
+3. **Oriental Streams** — *Mizutsune* (directional flowing river, agile glide-chases & bank dives)
+4. **Desert Oasis** — *Daimyo Hermitaur* (sideways scuttle, dual-claw pick-apart, underwater floor-walking, shifting dry sand)
+5. **Ancient Jungle** — *Nargacuga* (nocturnal crouch-stalking, glowing fury eye trails, rock-den rain shelter)
+6. **Mountain Tundra** — *Blangonga* (snow accumulation, cold vapor breath, wind-driven snowfall)
+7. **Volcanic Outlands** — *Brachydios* (heavy pounder smash-kills, glowing slime gloss)
+8. **Prehistoric Badlands** — *Glavenus* (massive theropod strides, heated tail-blade glow, Larinoth mid-tail grabs)
 9. **Test Field** — Multi-monster sandbox
 
 ### Real 3D Physics & Ecology
