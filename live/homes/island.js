@@ -1,0 +1,3 @@
+HOMES.island={button:"Deserted island",beast:"Lagiacrus",files:["data_lagiacrus.js","prowler.js","gloss.js","who_lagiacrus.js","nature.js","fx_island.js"],noseUp:true,beach:true,make:(T,a)=>Prowler.make(T,a,"lagiacrus"),fx:(T,a)=>FX_island(T,a),food:"Aptonoth",size:.55,
+ ambient:{fish:["reef_1","reef_1","reef_2","reef_2","reef_3","reef_3","reef_4","reef_4"],jelly:2,seabed:["lobster"],ground:["red_crab","red_crab","beach_crab"],air:["seagull","seagull","butterfly","butterfly"],fireflies:7},
+ sun:[0xfff3dc,3.6,[-2.7,8.4,.5],[.2,.8,-1.4]],hemi:[0xdcf0fa,0xb89a70,1.6],shade:0x1a140c,dust:0xd8c49a,animal:1.7,plant:2,soil:[{c:[0,3,6],s:[1.2,1.3,1.8]}]};

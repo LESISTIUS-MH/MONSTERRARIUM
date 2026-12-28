@@ -1,0 +1,3 @@
+HOMES.jurassic={button:"Fossil jungle",beast:"Glavenus",files:["data_glavenus.js","prowler.js","gloss.js","who_glavenus.js","nature.js","fx_jurassic.js"],make:(T,a)=>Prowler.make(T,a,"glavenus"),fx:(T,a)=>FX_jurassic(T,a),food:"Apceros",size:.52,
+ ambient:{fish:["arowana","arowana","arowana","trout","trout","scatterfish","scatterfish"],ground:["frog","snail","beetle","lizard"],dragonfly:2,air:["mayfly","mayfly","mayfly","butterfly","butterfly"],fireflies:8,glowfly:3},
+ sun:[0xffe6b8,3.4,[-2.6,8.4,.4],[.1,.8,-1.5]],hemi:[0xf0e6c4,0x74492a,1.45],shade:0x170d06,dust:0x7a4a2c,animal:1.7,plant:1.9,tint:{l016_plant13_01:[1.25,1.25,.7],l016_plant13_03:[1.25,1.25,.7]},soil:[{c:[0,3,6],s:[1.2,1.3,1.8]}]};

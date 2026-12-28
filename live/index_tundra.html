@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>Tank</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0a08;overflow:hidden;font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:#f3efe6}
+canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);cursor:grab;touch-action:none}
+canvas.hold{cursor:grabbing}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:1024px;transform:translate(-50%,-50%);pointer-events:none}#ui,#place{pointer-events:auto}
+#ui{position:absolute;right:20px;top:20px;display:flex;gap:8px;opacity:0;transition:opacity .4s}
+#ui.on{opacity:1}
+button{font:inherit;color:inherit;background:rgba(28,25,20,.72);border:0;border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:hover{background:rgba(60,54,44,.9)}button:focus-visible{outline:2px solid #f3efe6;outline-offset:2px}
+#tip{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(28,25,20,.72);padding:10px 16px;border-radius:8px;transition:opacity .8s;pointer-events:none}
+#place{position:absolute;right:20px;top:76px;width:300px;display:grid;gap:10px;background:rgba(28,25,20,.94);padding:16px;border-radius:12px}
+#place[hidden]{display:none}#place label{display:grid;gap:4px}#place input{font:inherit;color:#1c1914;background:#f3efe6;border:0;border-radius:6px;padding:10px;min-width:0}
+#place p{margin:0;font-size:13px}#place .row{display:flex;gap:8px}#place button{background:rgba(92,84,68,.9)}#place button:hover{background:rgba(120,110,90,.95)}#found{display:grid;gap:6px}#found button{text-align:left}
+#life{position:absolute;right:20px;bottom:20px;width:264px;display:grid;gap:10px;background:rgba(28,25,20,.72);padding:16px;border-radius:12px;opacity:0;transition:opacity .4s;pointer-events:none}
+#ui.on~#life{opacity:1}#life b{font-weight:600}#life div{display:grid;grid-template-columns:62px 1fr 40px;gap:10px;align-items:center;font-size:14px}#life div[hidden]{display:none}#life i{display:block;height:10px;border-radius:5px;background:rgba(243,239,230,.18);overflow:hidden}#life i::before{content:"";display:block;height:100%;width:100%;background:var(--c);transform-origin:0 50%;transform:scaleX(var(--v,0));transition:transform .5s}#life span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+</style></head><body>
+<main id="stage"><div id="ui"><button id="where">Set location</button><button id="sky">Live weather</button><button id="when">Real time</button><button id="gore">Gore: off</button><button id="swap"></button><button id="close">Close</button></div><div id="tip" role="status">Loading the tank</div>
+<section id="life" aria-label="How the creature is doing"><b id="who"></b><div id="l_health" style="--c:#e0564f"><span>Health</span><i></i><span></span></div><div id="l_food" style="--c:#5fc45a"><span>Hunger</span><i></i><span></span></div><div id="l_water" style="--c:#4b9fe8"><span>Thirst</span><i></i><span></span></div><div id="l_rest" style="--c:#f0cb3c"><span>Energy</span><i></i><span></span></div><div id="l_air" style="--c:#bfeaf2" hidden><span>Oxygen</span><i></i><span></span></div></section>
+<form id="place" hidden autocomplete="off"><label>Country<input id="country"></label><label>City<input id="city"></label><div class="row"><button type="submit">Search</button><button type="button" id="cancel">Cancel</button></div><p id="note" role="status"></p><div id="found"></div></form></main>
+<script>const HOMES={};{const k=new URLSearchParams(location.search).get("scene")||localStorage.tank;if(/^[a-z]+$/.test(k||"")&&!["paludarium","desert","jungle"].includes(k))document.write('<script src="homes/'+k+'.js"><\/script>')}</script>
+<script src="../three.js"></script>
+<script src="weather.js"></script>
+<script src="data_critters.js"></script>
+<script src="critters.js"></script>
+<script src="data_small.js"></script>
+<script src="small.js"></script>
+<script src="data_blood.js"></script>
+<script src="../brain/flybrain_data.js"></script>
+<script src="../brain/flybrain.js"></script>
+<script>
+"use strict";
+const Q=new URLSearchParams(location.search),TEST=Q.has("test");
+// every tank: its button, monster (with the files it needs), food, and the light that belongs to its picture. soil = where blood sticks, in the monster's own measures
+// newer tanks are described in homes/<name>.js
+Object.assign(HOMES,{
+ paludarium:{button:"Paludarium",beast:"Plesioth",files:["data_plesioth.js","plesioth.js"],make:(T,a)=>Plesioth.make(T,a),food:"Aptonoth",size:1.04,
+  sun:[0xfff1dc,3.3,[-1.7,8.5,-.3],[-.1,1,-1.5]],hemi:[0xdfeee6,0x6b5a40,1.7],shade:0x14160c,dust:0xd8c8a4,animal:1.9,plant:2.1,soil:[{c:[0,2.45,5.8],s:[1.05,1.15,1.6]}]},
+ desert:{button:"Desert terrarium",beast:"Daimyo Hermitaur",files:["data_daimyo.js","daimyo.js"],make:(T,a)=>Daimyo.make(T,a),food:"Apceros",size:.672,
+  sun:[0xffd9ae,3.6,[-3.4,8.2,.6],[.3,.8,-1.6]],hemi:[0xffe6c8,0x9a6238,1.1],shade:0x2a1006,dust:0xdc9d68,animal:1.25,plant:1.45,soil:[{c:[-.6,1.6,6.1],s:[1.7,1.5,2.3]},{c:[.6,1.6,6.1],s:[1.7,1.5,2.3]}]},
+ jungle:{button:"Jungle terrarium",beast:"Nargacuga",files:["data_nargacuga.js","prowler.js"],make:(T,a)=>Prowler.make(T,a,"nargacuga"),food:"Aptonoth",size:.74,
+  sun:[0xfff0d2,3.4,[-2.6,8.4,.4],[.2,.7,-1.5]],hemi:[0xd8ecd2,0x4c4426,1.5],shade:0x0e1208,dust:0x8a7450,animal:1.7,plant:2,soil:[{c:[0,3,6.2],s:[1.2,1.2,1.7]}]}});
+const NAMES={paludarium:"Paludarium",desert:"Desert terrarium",jungle:"Jungle terrarium"},ORDER=Object.keys(NAMES);   // the button only goes to tanks that are finished; others open with ?scene=
+
+let KIND=Q.get("scene")||localStorage.tank||"paludarium";if(!HOMES[KIND])KIND="paludarium";
+const HOME=HOMES[KIND];if(Q.has("snow"))HOME.snow=Q.get("snow");const NEXT=ORDER[(ORDER.indexOf(KIND)+1)%ORDER.length],PAL=KIND==="paludarium",$=i=>document.getElementById(i),tip=$("tip");
+const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,damp=(a,b,k,dt)=>mix(a,b,1-Math.exp(-k*dt));
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),f32=s=>new Float32Array(bytes(s).buffer);
+const loadImg=u=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=u});
+$("swap").textContent=NAMES[NEXT];if(window.Weather)Weather.kind=HOME.snow||"";
+$("swap").onclick=()=>{localStorage.tank=NEXT;location.replace("?scene="+localStorage.tank)};
+$("close").onclick=()=>window.close();
+let D;
+const more=u=>new Promise(ok=>{const e=document.createElement("script");e.src=u;e.onload=e.onerror=ok;document.head.append(e)});
+const s=document.createElement("script");s.src=`data_${KIND}.js`;s.onload=async()=>{D=TANKS[KIND];await more(`times_${KIND}.js`);if(HOME.snow)await more("snow.js");for(const f of HOME.files)await more(f==='prowler.js'?'prowler_tundra.js':f);main().catch(e=>{tip.textContent="The tank could not start: "+e.message;tip.style.opacity=1;window.__err=String(e.stack||e)})};
+s.onerror=()=>{tip.textContent="The tank files are missing"};document.head.append(s);
+
+async function main(){
+const T=THREE,R=new T.WebGLRenderer({antialias:true,powerPreference:"low-power",preserveDrawingBuffer:TEST});
+document.body.prepend(R.domElement);const cv=R.domElement;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene,cam=new T.PerspectiveCamera(2*Math.atan(2/7.6)*180/Math.PI,1.25,5,30);cam.position.set(0,2,7.6);
+// the whole tank always fits the screen in its own 5:4 shape; buttons and panel scale along
+function fit(){const h=Math.min(innerHeight,innerWidth/1.25),w=h*1.25;R.setPixelRatio(Math.min(devicePixelRatio||1,1600/w));R.setSize(Math.round(w),Math.round(h));$("stage").style.transform=`translate(-50%,-50%) scale(${w/1280})`}fit();addEventListener("resize",fit);
+
+// ---- terrain: the same ground the picture was made from (Blender y = -z here)
+const GX=D.gx,GY=D.gy,W1=GX+1,WL=D.wl;
+let SN=null;const gh=(x,z)=>{const h=gh0(x,z);return SN?SN.lift(x,z,h):h};
+function gh0(x,z){const u=clamp((x+2.5)/5*GX,0,GX-.001),v=clamp(-z/3*GY,0,GY-.001),i=u|0,j=v|0,a=u-i,b=v-j,k=j*W1+i,h=D.h;return mix(mix(h[k],h[k+1],a),mix(h[k+W1],h[k+W1+1],a),b)}
+const walk=Uint8Array.from(D.walk,c=>+c),cell=(x,z)=>{const i=Math.floor((x+2.5)/5*GX),j=Math.floor(-z/3*GY);return i<0||j<0||i>=GX||j>=GY?-1:j*GX+i};
+const cx=c=>-2.5+5*(c%GX+.5)/GX,cz=c=>-3*((c/GX|0)+.5)/GY;
+const clear=new Float32Array(GX*GY),clearUp=()=>{let q=[];for(let c=0;c<walk.length;c++){clear[c]=walk[c]?99:0;if(!walk[c])q.push(c)}for(let n=0;n<q.length;n++){const c=q[n],i=c%GX;for(const e of[i?c-1:-1,i<GX-1?c+1:-1,c-GX,c+GX])if(e>=0&&e<walk.length&&clear[e]>clear[c]+1){clear[e]=clear[c]+1;q.push(e)}}for(let c=0;c<walk.length;c++){const i=c%GX,j=c/GX|0;clear[c]=Math.min(clear[c],i+1,GX-i,j+1,GY-j)}};clearUp();
+const free=[];for(let c=0;c<walk.length;c++)if(walk[c]&&clear[c]>=2)free.push(c);
+// where a drop lands: the open ground nearest to the wanted depth, never under or through rock and wood
+const WS=WL||(D.pool?D.pool[0]:0),WX=D.pool?[D.pool[1],D.pool[2]]:[-2.6,2.6];
+const deep=c=>{const x=cx(c),z=cz(c);if(!WS||x<Math.max(WX[0]+.2,-2.1)||x>Math.min(WX[1]-.2,2.1)||z>-.24||z<-2.6)return false;for(const[a,b]of[[0,0],[.1,0],[-.1,0],[0,.1],[0,-.1]])if(gh(x+a,z+b)>WS-.05)return false;return true};
+const lanes=[],okFall=new Int8Array(GX*GY),laneUp=()=>{for(let i=0;i<GX;i++){const l=[];for(let j=0;j<GY;j++){const c=j*GX+i;if(walk[c]&&D.cover[c]!=="1"&&clear[c]>=1.4||deep(c))l.push(c)}lanes[i]=l}};laneUp();
+// the map changes when the lake carries: iced(c) = this cell is ice now; leaving = still passable, but no longer a place to go to
+const walk0=walk.slice();function chart(iced,leaving){for(let c=0;c<walk.length;c++)walk[c]=walk0[c]||iced&&iced(c)?1:0;clearUp();free.length=0;for(let c=0;c<walk.length;c++)if(walk[c]&&clear[c]>=2&&(!leaving||walk0[c]))free.push(c);okFall.fill(0);laneUp()}
+function dropSpot(x,z,av){for(let t=0;t<400;t++){let b=-1,bs=99;for(const l of lanes)for(const c of l){if(okFall[c]<0)continue;const e=Math.max(0,Math.abs(cx(c)-x)-.025)*4+Math.abs(cz(c)-z)+(av&&room(cx(c),cz(c),av)<.3?1.5:0);if(e<bs){bs=e;b=c}}if(b<0)break;if(!okFall[b])okFall[b]=openFall(cx(b),cz(b))?1:-1;if(okFall[b]>0)return{x:Math.abs(cx(b)-x)<.03?x:cx(b),z:Math.abs(cz(b)-z)<.03?z:cz(b)}}return{x:cx(free[0]),z:cz(free[0])}}
+
+// ---- moving water: a row of springs along the front pane (real waves: they travel, reflect and die out)
+// (the desert has its own small pool)
+let lvl=0;const NW=256,wh=new Float32Array(NW),wv=new Float32Array(NW),wet=new Uint8Array(NW),wt=new T.DataTexture(new Float32Array(NW),NW,1,T.RedFormat,T.FloatType);wt.needsUpdate=true;
+for(let i=0;i<NW;i++){const x=-2.5+5*i/(NW-1);wet[i]=WS&&x>WX[0]&&x<WX[1]&&gh(x,0)<WS-.01?1:0}
+/** is there water above the ground here? */
+const soaked=(x,z)=>!!WS&&x>WX[0]&&x<WX[1]&&(!D.pool||-z<D.pool[3])&&gh(x,z)<WS+lvl-.004;
+/** something disturbs the water: this is what Plesioth can feel from below */
+const feel=(a,x,z,f)=>{a.rip={x,z,f,t:time}};
+function splash(x,a){const m=(x+2.5)/5*NW;for(let i=0;i<NW;i++)if(wet[i])wv[i]-=a*Math.exp(-((i-m)**2)/30)}
+let wacc=0;function water(dt,t){if(!WS)return;wacc=Math.min(wacc+dt,.05);const h=1/240;while(wacc>=h){wacc-=h;for(let i=0;i<NW;i++){if(!wet[i])continue;const l=i&&wet[i-1]?wh[i-1]:wh[i],r=i<NW-1&&wet[i+1]?wh[i+1]:wh[i];wv[i]+=((l+r-2*wh[i])*2600-wh[i]*9-wv[i]*.9)*h}for(let i=0;i<NW;i++)wh[i]+=wv[i]*h}
+ if(Math.random()<dt*.8)PAL?splash(rnd(-2.4,1),rnd(-.03,.03)):splash(rnd(WX[0],WX[1]),rnd(-.01,.01));const d=wt.image.data,still=SN?1-clamp(SN.ice*3,0,1):1;for(let i=0;i<NW;i++)d[i]=(wet[i]?lvl:0)+still*clamp(wh[i],-.07,.07)+(wet[i]?still*(PAL?1:.45)*(.0022*Math.sin(i*.11+t*1.3)+.0015*Math.sin(i*.23-t*1.9)):0);wt.needsUpdate=true}
+
+// ---- the picture, with its depth, so live things pass behind scenery
+const tex=(im,srgb)=>{const t=new T.Texture(im);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.needsUpdate=true;return t};
+const bgT=tex(await loadImg(D.bg));bgT.generateMipmaps=false;bgT.minFilter=T.LinearFilter;const zT=tex(await loadImg(D.z));zT.minFilter=zT.magFilter=T.NearestFilter;zT.generateMipmaps=false;
+const SNU={value:0};   // how much snow lies, 0..1
+const bgM=new T.ShaderMaterial({glslVersion:T.GLSL3,depthTest:true,depthFunc:T.AlwaysDepth,depthWrite:true,uniforms:{c:{value:bgT},c2:{value:bgT},m:{value:0},ca:{value:.2},z:{value:zT},w:{value:wt},gl:{value:Array.from({length:8},()=>new T.Vector4(0,0,0,0))},gc:{value:new T.Color(PAL?0xeeffb4:0xffdca6)},t:{value:0},dm:{value:0},sn:SNU,li:{value:1},wl:{value:WS||-9},wx:{value:new T.Vector2(WX[0]/5+.5,WX[1]/5+.5)}},
+vertexShader:`out vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,1.,1.);}`,
+fragmentShader:`precision highp float;in vec2 u;out vec4 o;uniform sampler2D c,c2,z,w;uniform float t,wl,m,ca,dm,sn,li;uniform vec2 wx;uniform vec4 gl[8];uniform vec3 gc;
+float dep(vec2 p){vec3 q=texture(z,p).rgb;return 7.+20.*(q.r*65280.+q.g*255.)/65535.;}
+float net(vec2 p){p+=.25*vec2(sin(p.y*2.1+t*.7),cos(p.x*1.9-t*.6));float a=sin(p.x*5.+t*.8+2.*sin(p.y*2.3+t*.4)),b=sin(p.y*6.-t*.7+2.*sin(p.x*2.7-t*.5));return pow(1.-abs(a*.5+b*.5),4.);}
+vec3 at(vec2 q,float d){return vec3((q.x-.5)*5.*d/7.6,2.+(q.y-.5)*4.*d/7.6,7.6-d);}
+void main(){vec2 p=u;float y=u.y*4.,d0=dep(u);bool W=wl>0.&&u.x>wx.x&&u.x<wx.y;
+ if(y<wl+.12&&W){float e=texture(w,vec2(u.x,.5)).r;float front=step(7.63,d0);p.y-=e/4.*exp(-abs(y-wl)*7.)*front;
+  float k=clamp((wl-y)*1.6,0.,1.)*front;vec2 r=k*vec2(.0011*sin(y*9.+t*1.4)+.0008*sin(u.x*23.-t*1.1),.0010*sin(u.x*17.+t*1.2));if(dep(p+r)>7.63)p+=r;}
+ float d=dep(p);vec3 k=mix(texture(c,p).rgb,texture(c2,p).rgb,m);
+ if(W&&y<wl-.01&&d>7.63&&d<10.8){vec2 s=(p-.5)*vec2(5.,4.)*d/7.6;k*=1.+ca*(net(vec2(s.x,d+s.y*.4))-.22)*smoothstep(0.,.25,wl-y);}
+ if(sn>0.&&d>7.63&&d<10.62){vec3 P=at(p,d);if(abs(P.x)<2.48&&!(W&&P.y<wl+.03)){vec2 e=2./vec2(textureSize(z,0));
+  vec3 a=at(p+vec2(e.x,0.),dep(p+vec2(e.x,0.)))-P,b=P-at(p-vec2(e.x,0.),dep(p-vec2(e.x,0.))),f=at(p+vec2(0.,e.y),dep(p+vec2(0.,e.y)))-P,g=P-at(p-vec2(0.,e.y),dep(p-vec2(0.,e.y)));
+  vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(f.z)<abs(g.z)?f:g));float q=.5+.25*(sin(P.x*7.+1.7*sin(P.z*5.))+sin(P.z*9.+1.7*sin(P.x*6.))),l=dot(k,vec3(.3,.6,.1));
+  k=mix(k,vec3(.90,.94,1.)*(.40+.62*smoothstep(.05,.55,l))*li,.94*smoothstep(.35,.75,n.y)*smoothstep(q*.75,q*.75+.3,sn*1.1));}}
+ k*=mix(vec3(1.),vec3(.74,.80,.86),dm);if(d<11.){vec3 P=vec3((u.x-.5)*5.*d/7.6,2.+(u.y-.5)*4.*d/7.6,7.6-d),G=vec3(0.);for(int i=0;i<8;i++){vec3 q=P-gl[i].xyz;G+=gc*gl[i].w*exp(-dot(q,q)*9.);}k+=(k+.012)*G*2.2;}o=vec4(k,1.);gl_FragDepth=clamp((30./25.)*(1.-5./d),0.,1.);}`});
+const bg=new T.Mesh(new T.PlaneGeometry(2,2),bgM);bg.frustumCulled=false;bg.renderOrder=-10;scene.add(bg);
+
+// ---- light, matched to the tank lamp in the picture
+const sun=new T.DirectionalLight(HOME.sun[0],HOME.sun[1]);sun.position.set(...HOME.sun[2]);sun.target.position.set(...HOME.sun[3]);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-3,right:3,top:2.6,bottom:-2.6,near:2,far:12});sun.shadow.bias=-.0006;sun.shadow.normalBias=.008;sun.shadow.radius=3;scene.add(sun,sun.target);
+const hemi=new T.HemisphereLight(...HOME.hemi);scene.add(hemi);
+
+// ---- ground layer: live shadows, and sand that keeps footprints for a while
+const gg=new T.BufferGeometry,gp=[],gu=[],gi=[];for(let j=0;j<=GY;j++)for(let i=0;i<=GX;i++){gp.push(-2.5+5*i/GX,D.h[j*W1+i]+.002,-3*j/GY);gu.push(i/GX,j/GY)}
+for(let j=0;j<GY;j++)for(let i=0;i<GX;i++){const k=j*W1+i;gi.push(k,k+1,k+W1+1,k,k+W1+1,k+W1)}gg.setAttribute("position",new T.Float32BufferAttribute(gp,3));gg.setAttribute("uv",new T.Float32BufferAttribute(gu,2));gg.setIndex(gi);gg.computeVertexNormals();
+const off={polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-60,depthWrite:false};
+const shm=new T.ShadowMaterial({opacity:.5,color:HOME.shade,...off}),shadow=new T.Mesh(gg,shm);shadow.receiveShadow=true;shadow.renderOrder=-5;scene.add(shadow);
+const SX=1024,SY=614,sand=new Float32Array(SX*SY),sandB=new Uint8Array(SX*SY).fill(128),st=new T.DataTexture(sandB,SX,SY,T.RedFormat);st.minFilter=st.magFilter=T.LinearFilter;st.needsUpdate=true;
+const sm=new T.ShaderMaterial({...off,transparent:true,blending:T.CustomBlending,blendSrc:T.DstColorFactor,blendDst:T.SrcColorFactor,uniforms:{s:{value:st}},vertexShader:`varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+fragmentShader:`uniform sampler2D s;varying vec2 u;void main(){vec2 e=1.5/vec2(${SX}.,${SY}.);float a=texture2D(s,u).r-.502,dx=texture2D(s,u+vec2(e.x,0)).r-texture2D(s,u-vec2(e.x,0)).r,dy=texture2D(s,u+vec2(0,e.y)).r-texture2D(s,u-vec2(0,e.y)).r;gl_FragColor=vec4(vec3(clamp(.5-dx*.55+dy*.5+min(a,0.)*.32,.2,.72)),1.);}`});
+const prints=new T.Mesh(gg,sm);prints.renderOrder=-6;scene.add(prints);
+let sandDirty=false,sandT=0;
+function stamp(x,z,r,deep){if(SN&&SN.press(x,z,r,deep))return;const u=(x+2.5)/5*SX,v=-z/3*SY,q=r/5*SX,n=Math.ceil(q*2);for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const a=(u|0)+i,b=(v|0)+j;if(a<0||b<0||a>=SX||b>=SY)continue;const d=Math.hypot(i,j)/q,k=b*SX+a;
+  const f=d<1?-(1-d*d*.6):d<1.7?.42*Math.sin((d-1)/.7*Math.PI):0;sand[k]=clamp(sand[k]+f*deep,-1,.6);sandB[k]=128+sand[k]*120}sandDirty=true}   // pressed in, pushed up at the rim
+let sandU=0;function sandStep(dt){sandT+=dt;sandU+=dt;if(sandT>2){const f=Math.exp(-sandT/75);for(let i=0;i<sand.length;i++){const v=sand[i];if(v){const w=Math.abs(v*f)<.012?0:v*f;sand[i]=w;sandB[i]=128+w*120;sandDirty=true}}sandT=0}
+ if(sandDirty&&sandU>.12){st.needsUpdate=true;sandDirty=false;sandU=0}}
+
+// ---- dust: a few grains that drift and settle
+const ND=160,dp=new Float32Array(ND*3).fill(-9),da=new Float32Array(ND),dv=Array.from({length:ND},()=>[0,0,0,0]),dg=new T.BufferGeometry;let dn=0;dg.setAttribute("position",new T.BufferAttribute(dp,3));dg.setAttribute("a",new T.BufferAttribute(da,1));
+const dust=new T.Points(dg,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{k:{value:new T.Color(HOME.dust)}},vertexShader:`attribute float a;varying float v;void main(){v=a;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=(1.4-a)*150./-p.z;}`,fragmentShader:`uniform vec3 k;varying float v;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(k,v*.20*smoothstep(1.,.1,d));}`}));dust.frustumCulled=false;scene.add(dust);
+function puff(x,y,z,n,f){if(SN&&SN.kick(x,y,z,n,f))return;for(let i=0;i<n;i++){const k=dn=(dn+1)%ND,a=rnd(0,6.28);dp.set([x+rnd(-.03,.03),y+.012,z+rnd(-.03,.03)],k*3);dv[k]=[Math.cos(a)*f*rnd(.3,1),f*rnd(.2,.8),Math.sin(a)*f*rnd(.3,1),1];da[k]=rnd(.6,1)}}
+function dustStep(dt){for(let i=0;i<ND;i++){if(da[i]<=0)continue;const v=dv[i],k=i*3;for(let j=0;j<3;j++){v[j]*=Math.exp(-3.5*dt);dp[k+j]+=v[j]*dt}v[1]-=.10*dt;const g=gh(dp[k],dp[k+2])+.006;if(dp[k+1]<g)dp[k+1]=g;da[i]=Math.max(0,da[i]-dt*.65)}dg.attributes.position.needsUpdate=dg.attributes.a.needsUpdate=true}
+
+// ---- blood: the game's own splashes, pools and mist. Drops fall and stain the ground, in water it spreads as a cloud
+const BT={};for(const k of["pool","spray","mist","drop"])BT[k]=await loadImg(BLOOD[k]);BT.splat=[];for(const u of BLOOD.splat)BT.splat.push(await loadImg(u));
+const stC=document.createElement("canvas");stC.width=1024;stC.height=614;const stG=stC.getContext("2d"),stT=tex(stC,true);stT.generateMipmaps=false;stT.minFilter=T.LinearFilter;const stM=new T.MeshBasicMaterial({map:stT,transparent:true,...off}),stains=[];const stMesh=new T.Mesh(gg,stM);stMesh.renderOrder=-5.5;scene.add(stMesh);let stDirty=false,stTm=0;
+// gore is a choice: off (standard) shows no blood anywhere, everything else stays the same
+const GO={value:0};let gore=(Q.get("gore")??localStorage.gore)==="1";
+function setGore(v){gore=!!v;GO.value=gore?1:0;$("gore").textContent=gore?"Gore: on":"Gore: off";$("gore").setAttribute("aria-pressed",gore);if(!gore){stains.length=0;stDirty=true;bq_.forEach((q,i)=>{q.k=-1;bp[i*3+1]=-9;bd[i*4+1]=0});for(const z of SOIL)z.a=0}}
+$("gore").onclick=()=>{setGore(!gore);localStorage.gore=gore?"1":"0"};
+/** a stain on dry ground; grow = seconds until it has its full size */
+function stain(x,z,r,al=.9,img=null,rot=rnd(0,6.28),grow=.12,sq=1){if(!gore||soaked(x,z))return;if(stains.length>110)stains.shift();stains.push({x,z,r,al,img:img||BT.splat[Math.random()*6|0],rot,grow,sq,t:0});stDirty=true}
+const DRY=170;function stainStep(dt){let g=false;for(let i=stains.length-1;i>=0;i--){const q=stains[i];q.t+=dt*(q.t>q.grow?1+7*rain:1);if(q.t<q.grow+.3)g=true;if(q.t>DRY){stains.splice(i,1);stDirty=true}}stTm+=dt;stM.color.setScalar(.22+.78*lightNow);if(stTm<(g||stDirty?.1:2.5)||!stains.length&&!stDirty)return;stTm=0;stDirty=false;
+ stG.clearRect(0,0,1024,614);for(const q of stains){const R=q.r/5*1024*(.25+.75*Math.sqrt(Math.min(1,q.t/q.grow)));stG.globalAlpha=q.al*clamp((DRY-q.t)/70,0,1);stG.setTransform(1,0,0,1,(q.x+2.5)/5*1024,614+q.z/3*614);stG.rotate(q.rot);stG.scale(1,q.sq);stG.drawImage(q.img,-R,-R,2*R,2*R)}stG.setTransform(1,0,0,1,0,0);stG.globalAlpha=1;stT.needsUpdate=true}
+const NB=260,bp=new Float32Array(NB*3).fill(-9),bd=new Float32Array(NB*4),bq_=Array.from({length:NB},()=>({k:-1})),bge=new T.BufferGeometry;let bn=0;bge.setAttribute("position",new T.BufferAttribute(bp,3));bge.setAttribute("d",new T.BufferAttribute(bd,4));
+const bt=i=>{const t=tex(i,false);t.flipY=false;return{value:t}},bM=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{a0:bt(BT.drop),a1:bt(BT.spray),a2:bt(BT.mist),L:{value:1},H:{value:512},B:{value:new T.Vector3(WS||-9,Math.max(WX[0],-2.48),Math.min(WX[1],2.48))}},vertexShader:`attribute vec4 d;varying vec4 v;varying vec2 w;uniform float H;void main(){v=d;w=position.xy;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(640.,d.x*H*projectionMatrix[1][1]/-p.z);}`,
+ fragmentShader:`uniform sampler2D a0,a1,a2;uniform float L;uniform vec3 B;varying vec4 v;varying vec2 w;void main(){float k=floor(v.z+.01),f=fract(v.z)*20.,c=cos(v.w),s=sin(v.w);vec2 q=gl_PointCoord-.5;q=mat2(c,-s,s,c)*q;if(max(abs(q.x),abs(q.y))>.49)discard;q+=.5;f=floor(f+.5);vec4 t;if(k<.5){float r=length(gl_PointCoord-.5)*2.;t=vec4(.24,.012,.010,smoothstep(1.,.55,r));}else if(k<1.5){t=texture2D(a1,(q+vec2(mod(f,4.),floor(f/4.)))/4.);t.rgb=mix(t.rgb,vec3(.30,.014,.010),.75);}else if(k>2.5){float r=length(gl_PointCoord-.5)*2.;t=vec4(mix(vec3(.44,.085,.065),vec3(.30,.020,.016),clamp(v.y*1.8,0.,1.)),0.);float a=v.w*.6,u=cos(a),o=sin(a);vec2 n=mat2(u,-o,o,u)*(gl_PointCoord-.5)*.9+.5;float y=textureLod(a2,n*.5+vec2(mod(f,2.),floor(f/2.))*.5,2.5).a;t.a=.62*exp(-r*r*3.)*smoothstep(1.,.65,r)*(.25+1.3*y);}else{float m=0.,e=0.;for(int i=0;i<5;i++){vec2 o=vec2(float(i-2)*.035,mod(float(i)*2.,5.)*.03-.06);m+=texture2D(a2,(clamp(q+o,.02,.98)+vec2(mod(f,2.),floor(f/2.)))/2.,1.6).a;}m=2.6*m*m/(m+1.2);e=smoothstep(.5,.08,length(gl_PointCoord-.5));t=vec4(mix(vec3(.42,.075,.058),vec3(.27,.016,.013),clamp(v.y*2.2,0.,1.)),m*.2*e);}if(k>1.5){vec2 g=w+(gl_PointCoord-.5)*vec2(2.,-2.)*v.x;t.a*=smoothstep(B.x,B.x-.07,g.y)*smoothstep(B.y,B.y+.08,g.x)*smoothstep(B.z,B.z-.08,g.x);}gl_FragColor=vec4(t.rgb*L,t.a*v.y);if(gl_FragColor.a<.004)discard;}`}),
+ bPts=new T.Points(bge,bM);bPts.frustumCulled=false;bPts.renderOrder=3;scene.add(bPts);
+function blob(k,x,y,z,vx,vy,vz,s,o=1){if(!gore)return;let i=bn=(bn+1)%NB;for(let n=0;n<NB&&bq_[i].k>=(k<2?2:n<NB/2?0:3);n++)i=bn=(bn+1)%NB;const q=bq_[i];q.k=k;q.t=0;q.o=o;q.v=[vx,vy,vz];q.s=s;q.c=Math.random()*4|0;q.r=rnd(0,6.28);q.l=k===3?rnd(22,36):k===2?rnd(7,12):k===1?.42:3;bp.set([x,y,z],i*3)}
+const inWater=(x,y,z)=>y<WS+lvl&&soaked(x,z);
+/** blood out of a wound at p: f = how hard */
+function bleed(p,f,n,dx=0,dz=0){if(inWater(p.x,p.y,p.z)){if(n>5||Math.random()<.3)blob(3,p.x+rnd(-.06,.06),p.y+rnd(-.05,.05),p.z+rnd(-.06,.06),rnd(-.11,.11),rnd(-.05,.05),rnd(-.08,.08),rnd(.15,.24)*(.7+.5*f));for(let i=0;i<Math.max(1,n/4);i++)blob(2,p.x+rnd(-.03,.03),p.y+rnd(-.03,.03),p.z+rnd(-.03,.03),rnd(-.13,.13)*f+dx*.05,rnd(-.05,.09),rnd(-.10,.10)*f+dz*.05,rnd(.10,.17)*(.7+.5*f));return}
+ if(f>.6)for(let i=0;i<2;i++)blob(1,p.x+rnd(-.02,.02),p.y+rnd(-.01,.03),p.z+.03,dx*.2,.05,dz*.2,rnd(.16,.24)*f);for(let i=0;i<n;i++){const a=rnd(0,6.28),v=f*rnd(.1,.75);blob(0,p.x,p.y,p.z,Math.cos(a)*v+dx*f*.6,f*rnd(.1,1.1),Math.sin(a)*v+dz*f*.6,rnd(.007,.017))}}
+// what swims through a cloud drags it along and stirs it
+// the more wisps hang together, the thinner each one gets: blood dilutes, it never becomes a solid ball
+let thin=1;const stir=[];function stirStep(dt){beasts.forEach((b,i)=>{const p=b.pos,s=stir[i]||(stir[i]={x:p.x,y:p.y,z:p.z,vx:0,vy:0,vz:0});for(const k of["x","y","z"]){s["v"+k]=clamp((p[k]-s[k])/Math.max(dt,.004),-.8,.8);s[k]=p[k]}})}
+function bloodStep(dt){soilStep(dt);stirStep(dt);{let n=0;for(const q of bq_)if(q.k===2)n+=q.o*(1-q.t/q.l);thin=damp(thin,Math.min(1,6.5/(n+.01)),3,dt)}bM.uniforms.B.value.x=WS?WS+lvl:-9;bM.uniforms.L.value=.2+.8*lightNow;bM.uniforms.H.value=R.domElement.height;for(let i=0;i<NB;i++){const q=bq_[i],k=i*3,o=i*4;if(q.k<0)continue;q.t+=dt;const v=q.v;if(q.t>q.l){q.k=-1;bp[k+1]=-9;bd[o+1]=0;continue}
+  if(q.k===0){v[1]-=7*dt;for(let j=0;j<3;j++)bp[k+j]+=v[j]*dt;const x=bp[k],y=bp[k+1],z=bp[k+2];bd.set([q.s,.95,0,0],o);if(inWater(x,y,z)){if(Math.random()<.4)blob(2,x,Math.min(y,WS+lvl-.03),z,0,-.03,0,rnd(.05,.08));q.t=99}else if(y<gh(x,z)+.004){if(Math.abs(x)<2.45&&z<-.04&&z>-2.95)stain(x,z,q.s*rnd(1.1,2.6),.85);q.t=99}}
+  else if(q.k===1){for(let j=0;j<3;j++)bp[k+j]+=v[j]*dt;bd.set([q.s*(.7+q.t),1-.5*q.t/q.l,1+Math.min(15,Math.floor(q.t/q.l*16))/20,q.r],o)}
+  else{const u=q.t/q.l,m=Math.exp(-(q.k===3?.22:.5)*dt);for(let j=0;j<3;j++){v[j]*=m;bp[k+j]+=v[j]*dt}for(const s of stir){const X=bp[k]-s.x,Y=bp[k+1]-s.y,Z=bp[k+2]-s.z,w=clamp(1-Math.hypot(X,Y,Z)/.55,0,1)*1.6*dt;v[0]+=(s.vx*.45-Z*.25-v[0])*w;v[1]+=(s.vy*.3-v[1])*w;v[2]+=(s.vz*.45+X*.25-v[2])*w}bp[k]+=.012*Math.sin(time*.7+i)*dt;bp[k+1]+=.008*Math.sin(time*.5+i*1.7)*dt;if(q.k===3){const g=gh(bp[k],bp[k+2])+.05;if(bp[k+1]<g)bp[k+1]=g;bp[k+1]=Math.min(bp[k+1],WS+lvl-.06);bd.set([q.s*(1+2.3*Math.sqrt(u)),.27*smooth01(q.t/2.5)*(1-u)**1.2,3+q.c/20,q.r+q.t*.03],o);continue}const sz=q.s*(1+2.8*Math.sqrt(u));bp[k+1]=Math.min(bp[k+1],WS+lvl-.04);bd.set([sz,.55*q.o*thin*smooth01(q.t/.3)*(1-u)**1.7,2+q.c/20,q.r+q.t*.05],o)}}
+ bge.attributes.position.needsUpdate=bge.attributes.d.needsUpdate=true;stainStep(dt);boneStep(dt)}
+// ---- blood on the one that eats: every bite adds some to the claw or the face, it dries, and water washes it off as a cloud
+const SOIL=HOME.soil.map(z=>({a:0,show:0,age:0,t:0,drip:0,p:new T.Vector3,...z}));
+function smear(i,v){if(!gore)return;const z=SOIL[i];if(!z)return;z.a=Math.min(1,z.a+v);z.age*=.2;z.drip=Math.max(z.drip,7*v)}
+const soilU={sC:{value:SOIL.map(z=>new T.Vector3(...z.c))},sS:{value:SOIL.map(z=>new T.Vector3(...z.s))},sA:{value:SOIL.map(()=>new T.Vector2)},tW:null,uN:{value:0}};
+function soilStep(dt){const B=beasts[0];if(!B)return;SOIL.forEach((z,i)=>{z.p.copy(PAL?B.mouth:i?B.debug.GL:B.debug.GR);const w=inWater(z.p.x,z.p.y-(B.state==="drink"?.04:0),z.p.z);z.t-=dt;if(z.a>0){if(w){z.a=Math.max(0,z.a-(.022+.075*z.a)*dt);if(z.t<0&&z.a>.04){z.t=rnd(.25,.5);blob(2,z.p.x+rnd(-.03,.03),z.p.y+rnd(-.02,.03),z.p.z+rnd(-.03,.03),rnd(-.07,.07),rnd(-.02,.04),rnd(-.06,.06),rnd(.06,.12)*(.5+.6*z.a),.45)}}else{z.a=Math.max(0,z.a-.012*rain*dt);z.age+=dt;if(z.drip>0){z.drip-=dt;if(z.t<0){z.t=rnd(.4,1.1);blob(0,z.p.x+rnd(-.02,.02),z.p.y-.02,z.p.z+rnd(-.02,.02),0,-.05,0,rnd(.007,.012))}}}}z.show=damp(z.show,z.a,z.a>z.show?6:3,dt);soilU.sA.value[i].set(z.show,1-Math.exp(-z.age/90))})}
+/** gives the skin of the main creature the places where blood can stick */
+function soilable(b){soilU.tW=WT;const ms=new Set;b.g.traverse(o=>{if(o.isMesh)for(const m of[].concat(o.material))ms.add(m)});for(const m of ms){const was=m.onBeforeCompile;m.onBeforeCompile=(h,r)=>{was.call(m,h,r);Object.assign(h.uniforms,soilU,{uG:GO});h.vertexShader="varying vec3 vGp;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvGp=position;");
+ h.fragmentShader=`varying vec3 vGp;uniform float uG,uN;uniform sampler2D tW;uniform vec3 sC[${SOIL.length}],sS[${SOIL.length}];uniform vec2 sA[${SOIL.length}];float gW;float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}\n`+h.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
+ if(uN>0.&&h3(floor(vGp*3.5)+.5)<uN)discard;
+ gW=0.;for(int i=0;i<${SOIL.length};i++){vec3 w=(vGp-sC[i])/sS[i];float A=sA[i].x*uG,e=length(w);if(A<.004||e>1.5)continue;float n=n3(w*4.5+7.)*.62+n3(w*11.+3.)*.38,q=n3(w*26.),g=smoothstep(-.02,.26,A*.95-e*.85+(n-.5)*1.25)*(.5+.42*smoothstep(.35,.65,n))+smoothstep(.70,.78,q)*smoothstep(1.3,.5,e)*A*.6;g=clamp(g,0.,.9)*smoothstep(0.,.12,A);vec3 wetC=diffuseColor.rgb*vec3(${PAL?".55,.07,.055":".30,.05,.045"})+vec3(${PAL?".085,.004,.003":".055,.003,.002"}),dryC=diffuseColor.rgb*vec3(.36,.10,.07)+vec3(.035,.006,.004);diffuseColor.rgb=mix(diffuseColor.rgb,mix(wetC,dryC,sA[i].y),g);gW=max(gW,g*(1.-.75*sA[i].y));}`).replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,gW*.8);")};m.customProgramCacheKey=()=>"soil"+(m.userData.key||"");m.needsUpdate=true}}
+const smooth01=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
+
+// ---- plants that bend, can be eaten and grow back
+// leaf edges: smooth cut-out that keeps thin leaflets and stems when seen small
+const leafCut=h=>{h.uniforms.uSn=SNU;h.fragmentShader="uniform float uSn;float cov=1.;\n"+h.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.80,1.),uSn*.8*smoothstep(.25,.85,abs(normalize(vNormal).y)));").replace("#include <alphatest_fragment>","{vec2 q=vMapUv*vec2(textureSize(map,0));float l=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));float a=diffuseColor.a*(1.+l*.3);cov=clamp((a-.45)/max(fwidth(a),.001)+.5,0.,1.);if(cov<.05)discard;}").replace("#include <dithering_fragment>","#include <dithering_fragment>\ngl_FragColor.a=cov;")};
+const lib={},plants=[];for(const n in D.lib){lib[n]=[];for(const p of D.lib[n].parts){const g=new T.BufferGeometry;g.setAttribute("position",new T.BufferAttribute(f32(p.p),3));g.setAttribute("normal",new T.BufferAttribute(f32(p.n),3));g.setAttribute("uv",new T.BufferAttribute(f32(p.u),2));g.setIndex(new T.BufferAttribute(new Uint32Array(bytes(p.i).buffer),1));
+  const t=tex(await loadImg(p.t),true);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;const m=new T.MeshStandardMaterial({map:t,roughness:.75,side:T.DoubleSide,alphaTest:p.cut||0,alphaToCoverage:!!p.cut});if(p.cut){m.color.setScalar(HOME.plant);m.onBeforeCompile=leafCut};lib[n].push([g,m])}}
+for(const p of D.plants){const g=new T.Group;for(const[a,m]of lib[p.n]){const o=new T.Mesh(a,m);o.castShadow=!!p.e;o.receiveShadow=true;g.add(o)}g.position.set(p.p[0],p.p[2],-p.p[1]);const q=new T.Quaternion().setFromEuler(new T.Euler(...p.r,"ZYX")),rest=new T.Quaternion(q.x,q.z,-q.y,q.w);scene.add(g);
+ plants.push({g,rest,s:p.s,eat:!!p.e,h:D.lib[p.n].h*p.s,grow:1,wait:0,tx:0,tz:0,vx:0,vz:0,ph:rnd(0,6),by:null,bite:0,stiff:/plant0[89]/.test(p.n)?2.2:1})}
+const qa=new T.Quaternion,va=new T.Vector3,vb=new T.Vector3;
+function plantStep(dt,t){for(const p of plants){
+  if(p.bite>0){const e=Math.min(p.bite,dt/16);p.bite-=e;if(p.bite<1e-6)p.bite=0;p.grow-=e;p.half=true;if(p.grow<.12){p.grow=p.bite=0;p.half=false;p.wait=rnd(20,35);p.by=null}}   // nibbled down slowly; gone after about three meals
+  else if(p.wait>0){p.wait-=dt;if(p.wait<=0)p.grow=.03}                                                         // a bare patch for a while
+  else if(p.grow<1){p.grow=Math.min(1,p.grow+dt/200);if(p.grow===1)p.half=false}                                                            // sprouts tiny, back to full size in about 3 minutes
+  p.g.visible=p.grow>0;if(!p.g.visible)continue;
+  let fx=.12*Math.sin(t*.9+p.ph),fz=.08*Math.cos(t*.7+p.ph);
+  for(const a of animals){if(loose(a))continue;for(const o of[.13,-.02,-.18]){const x=p.g.position.x-(a.x+Math.sin(a.yaw)*o*a.len),z=p.g.position.z-(a.z+Math.cos(a.yaw)*o*a.len),d=Math.hypot(x,z)||.01,r=.12+Math.min(.1,p.h*.3);if(d<r){const k=(1-d/r)*46;fx+=x/d*k+Math.sin(a.yaw)*a.sp*18*(1-d/r);fz+=z/d*k+Math.cos(a.yaw)*a.sp*18*(1-d/r)}}}
+  const n=Math.max(1,Math.ceil(dt/.012)),h=dt/n;for(let i=0;i<n;i++){p.vx+=(fx-p.tx*42*p.stiff-p.vx*5.5)*h;p.vz+=(fz-p.tz*42*p.stiff-p.vz*5.5)*h;p.tx=clamp(p.tx+p.vx*h,-.8,.8);p.tz=clamp(p.tz+p.vz*h,-.8,.8)}
+  const m=Math.hypot(p.tx,p.tz),lim=.8/p.stiff,k=m>lim?lim/m:1;va.set(p.tz*k,0,-p.tx*k);const l=va.length();qa.setFromAxisAngle(l?va.divideScalar(l):va.set(1,0,0),l);p.g.quaternion.copy(qa).multiply(p.rest);const g=p.grow;p.g.scale.setScalar(p.s*(g*(1.6-.6*g)))}}
+
+// ---- trees: trunks stand fixed, every leaf is its own spring that is pushed aside and swings back
+const leaves=[],NF=D.trees.reduce((n,t)=>n+D.tlib[t.n].pts.length,0)||1,fd=new Float32Array(NF*4),fT=new T.DataTexture(fd,NF,1,T.RGBAFormat,T.FloatType);fT.needsUpdate=true;
+for(const t of D.trees){const L=D.tlib[t.n],q0=new T.Quaternion().setFromEuler(new T.Euler(...t.r,"ZYX")),q=new T.Quaternion(q0.x,q0.z,-q0.y,q0.w),g=new T.Group,base=leaves.length;g.position.set(t.p[0],t.p[2],-t.p[1]);g.quaternion.copy(q);g.scale.setScalar(t.s);scene.add(g);const iq=q.clone().invert();
+ for(const p of L.pts){const w=[0,3,6].map(o=>new T.Vector3(p[o],p[o+1],p[o+2]).multiplyScalar(t.s).applyQuaternion(q).add(g.position));leaves.push({b:w[0],m:w[1],t:w[2],len:Math.max(.05,w[0].distanceTo(w[2])),d:new T.Vector3,v:new T.Vector3,iq,s:t.s,ph:rnd(0,6.28)})}
+ for(const p of L.parts){const G=new T.BufferGeometry;for(const[n,k,c]of[["position",p.p,3],["normal",p.n,3],["uv",p.u,2]])G.setAttribute(n,new T.BufferAttribute(f32(k),c));G.setIndex(new T.BufferAttribute(new Uint32Array(bytes(p.i).buffer),1));const x=tex(await loadImg(p.t),true);x.wrapS=x.wrapT=T.RepeatWrapping;x.anisotropy=4;const M=new T.MeshStandardMaterial({map:x,roughness:p.cut?.7:.9,side:T.DoubleSide,alphaTest:p.cut||0,alphaToCoverage:!!p.cut});M.color.setScalar(p.cut?1.9:1.3);
+  if(p.w){const w=f32(p.w);for(let i=0;i<w.length;i+=2)w[i]+=base;G.setAttribute("fr",new T.BufferAttribute(w,2));M.onBeforeCompile=h=>{leafCut(h);h.uniforms.fd={value:fT};h.vertexShader="attribute vec2 fr;uniform sampler2D fd;\n"+h.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed+=texelFetch(fd,ivec2(int(fr.x+.5),0),0).xyz*fr.y;")}}
+  const o=new T.Mesh(G,M);o.receiveShadow=true;o.castShadow=false;o.frustumCulled=false;g.add(o)}}
+function leafStep(dt,t){if(!leaves.length)return;for(const a of animals)a.leaf=0;const n=Math.max(1,Math.ceil(dt/.012)),h=dt/n;
+ for(let i=0;i<leaves.length;i++){const l=leaves[i];let fx=.10*l.len*Math.sin(t*1.1+l.ph),fy=.14*l.len*Math.sin(t*1.6+l.ph*2),fz=.08*l.len*Math.cos(t*.9+l.ph);
+  for(const a of animals){if(Math.abs(l.t.x-a.x)>1.3&&Math.abs(l.m.x-a.x)>1.3)continue;const up=loose(a),BR=a.h*.55;for(const o of[.3,0,-.32]){const bx=a.c.x+a.ax.x*o*a.len,cy=a.c.y+a.ax.y*o*a.len,bz=a.c.z+a.ax.z*o*a.len;
+   // nearest point along the whole leaf: stem to middle, middle to tip
+   pa.copy(l.m).addScaledVector(l.d,.35);pb.copy(l.t).add(l.d);let best=9,bw=0,x=0,y=0,z=0;for(let k=0;k<2;k++){const A=k?pa:l.b,B=k?pb:pa,ux=B.x-A.x,uy=B.y-A.y,uz=B.z-A.z,u=clamp(((bx-A.x)*ux+(cy-A.y)*uy+(bz-A.z)*uz)/(ux*ux+uy*uy+uz*uz+1e-6),0,1),X=A.x+ux*u-bx,Y=A.y+uy*u-cy,Z=A.z+uz*u-bz,r=Math.hypot(X,Y,Z);if(r<best){best=r;bw=k?.35+.65*u:.35*u;x=X;y=Y;z=Z}}
+   if(best<BR&&bw>.05){const r=best||.01,q=(1-best/BR)*Math.min(1,bw+.25),k=q*34;fx+=x/r*k*.7;fy+=y/r*k*.7;fz+=z/r*k;if(up){fx+=a.vx*6*q;fy+=a.vy*8*q}a.leaf+=q}}}
+  for(let j=0;j<n;j++){l.v.x+=(fx-l.d.x*34-l.v.x*3.6)*h;l.v.y+=(fy-l.d.y*34-l.v.y*3.6)*h;l.v.z+=(fz-l.d.z*34-l.v.z*3.6)*h;l.d.addScaledVector(l.v,h)}
+  const m=l.d.length(),lim=l.len*.6;if(m>lim){l.d.multiplyScalar(lim/m);l.v.multiplyScalar(.5)}ld.copy(l.d).applyQuaternion(l.iq).divideScalar(l.s);fd[i*4]=ld.x;fd[i*4+1]=ld.y;fd[i*4+2]=ld.z}fT.needsUpdate=true}
+// ---- hard things above the ground: a carried animal slides around them towards the glass, never through
+const hard=D.solid;function hit(a){let m=0;const c=a.c,A=a.ax,L=a.len*.24,R=clamp(a.h*.45,.08,.2);for(let i=0;i<hard.length;i+=3){const x=hard[i]*.08-c.x,y=hard[i+2]*.08-c.y,z=-hard[i+1]*.08-c.z;if(x*x+y*y+z*z>.3)continue;const u=clamp(x*A.x+y*A.y+z*A.z,-L,L),r=Math.hypot(x-A.x*u,y-A.y*u,z-A.z*u);if(r<R)m=Math.max(m,R-r)}return m}
+
+// ---- the animal: model, skeleton and movements straight from the game files
+const glb=bytes(D.animal.glb).buffer,dv0=new DataView(glb),jl=dv0.getUint32(12,true),G=JSON.parse(new TextDecoder().decode(new Uint8Array(glb,20,jl))),bin=28+jl;
+const acc=i=>{const a=G.accessors[i],b=G.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type]*a.count,C={5126:Float32Array,5125:Uint32Array,5123:Uint16Array}[a.componentType];return new C(glb.slice(bin+b.byteOffset,bin+b.byteOffset+n*C.BYTES_PER_ELEMENT))};
+const mats=[];for(const m of G.materials){const b=G.bufferViews[G.images[G.textures[m.pbrMetallicRoughness.baseColorTexture.index].source].bufferView],u=URL.createObjectURL(new Blob([new Uint8Array(glb,bin+b.byteOffset,b.byteLength)],{type:"image/png"}));const t=tex(await loadImg(u),true);t.flipY=false;t.anisotropy=4;t.wrapS=t.wrapT=T.RepeatWrapping;const M=new T.MeshStandardMaterial({map:t,roughness:.62,side:T.DoubleSide});M.color.setScalar(HOME.animal);
+ if(D.animal.nrm){const n=tex(await loadImg(D.animal.nrm));n.flipY=false;n.wrapS=n.wrapT=T.RepeatWrapping;M.normalMap=n;M.normalScale.set(.9,.9)}if(m.alphaCutoff)M.alphaTest=m.alphaCutoff;M.onBeforeCompile=h=>{h.fragmentShader=h.fragmentShader.replace("#include <dithering_fragment>",`#include <dithering_fragment>
+ if(2.-vViewPosition.y<${(WS||-9).toFixed(3)}&&-vViewPosition.x>${WX[0].toFixed(2)}&&-vViewPosition.x<${WX[1].toFixed(2)})gl_FragColor.rgb*=vec3(.80,.90,.90)*exp(-vec3(.58,.17,.14)*.30*max(0.,vViewPosition.z-7.6));`)};mats.push(M)}
+const J=G.skins[0].joints,clips={};for(const a of G.animations){const tr=[];let dur=0;for(const c of a.channels){const s=a.samplers[c.sampler],t=acc(s.input),v=acc(s.output),n=G.nodes[c.target.node].name;dur=Math.max(dur,t[t.length-1]);
+  if(n==="MH_ROOT"&&c.target.path==="translation")for(let i=0;i<v.length;i+=3){v[i]=0;v[i+2]=0}                 // walk on the spot; the page moves it
+  tr.push(c.target.path==="rotation"?new T.QuaternionKeyframeTrack(n+".quaternion",t,v):new T.VectorKeyframeTrack(n+".position",t,v))}clips[a.name]=new T.AnimationClip(a.name,dur,tr)}
+const geos=G.meshes.map(m=>{const p=m.primitives[0],g=new T.BufferGeometry;for(const[k,n,q]of[["POSITION","position",3],["NORMAL","normal",3],["TEXCOORD_0","uv",2],["JOINTS_0","skinIndex",4],["WEIGHTS_0","skinWeight",4]])g.setAttribute(n,new T.BufferAttribute(acc(p.attributes[k]),q));g.setIndex(new T.BufferAttribute(acc(p.indices),1));g.computeBoundingBox();return[g,mats[p.material]]});
+const bb=geos.reduce((b,g)=>b.union(g[0].boundingBox),new T.Box3),LEN=bb.max.z-bb.min.z,SIZE=HOME.size,SC=SIZE/LEN,HGT=(bb.max.y-bb.min.y)*SC,ibm=acc(G.skins[0].inverseBindMatrices);
+const pa=new T.Vector3,pb=new T.Vector3,ld=new T.Vector3;function openFall(x,z){for(let y=Math.max(gh(x,z),deep(cell(x,z))?WS:-9)+HGT;y<3.75;y+=.1)if(hit({c:{x,y:y-HGT*.4,z},ax:{x:1,y:0,z:0},len:SIZE,h:HGT})>.03)return false;return true}
+const animals=[],FULL=5;let ids=0;
+// a second kind of food (D.animal2, e.g. Anteka beside Popo): packed with the bone names and measures of the first, see catalogue/tundra/anteka.py
+let SP2=null;const SP1={J,G,geos,clips,ibm};if(D.animal2){const A=D.animal2,glb=bytes(A.glb).buffer,jl=new DataView(glb).getUint32(12,true),G=JSON.parse(new TextDecoder().decode(new Uint8Array(glb,20,jl))),bin=28+jl,acc=i=>{const a=G.accessors[i],b=G.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type]*a.count,C={5126:Float32Array,5125:Uint32Array,5123:Uint16Array}[a.componentType],o=bin+(b.byteOffset||0)+(a.byteOffset||0);return new C(glb.slice(o,o+n*C.BYTES_PER_ELEMENT))};
+ const m2=[];for(const m of G.materials){const b=G.bufferViews[G.images[G.textures[m.pbrMetallicRoughness.baseColorTexture.index].source].bufferView],t=tex(await loadImg(URL.createObjectURL(new Blob([new Uint8Array(glb,bin+(b.byteOffset||0),b.byteLength)],{type:"image/png"}))),true);t.flipY=false;t.anisotropy=4;t.wrapS=t.wrapT=T.RepeatWrapping;const M=new T.MeshStandardMaterial({map:t,roughness:.62,side:T.DoubleSide});M.color.setScalar(HOME.animal);if(A.nrm){const n=tex(await loadImg(A.nrm));n.flipY=false;n.wrapS=n.wrapT=T.RepeatWrapping;M.normalMap=n;M.normalScale.set(.9,.9)}if(m.alphaCutoff)M.alphaTest=m.alphaCutoff;M.onBeforeCompile=mats[0].onBeforeCompile;m2.push(M);mats.push(M)}
+ const J=G.skins[0].joints,ibm=acc(G.skins[0].inverseBindMatrices),clips={};for(const a of G.animations){const tr=[];let dur=0;for(const c of a.channels){const s=a.samplers[c.sampler],t=acc(s.input),v=acc(s.output),n=G.nodes[c.target.node].name;dur=Math.max(dur,t[t.length-1]);if(n==="MH_ROOT"&&c.target.path==="translation")for(let i=0;i<v.length;i+=3){v[i]=0;v[i+2]=0}tr.push(c.target.path==="rotation"?new T.QuaternionKeyframeTrack(n+".quaternion",t,v):new T.VectorKeyframeTrack(n+".position",t,v))}clips[a.name]=new T.AnimationClip(a.name,dur,tr)}
+ const geos=G.meshes.map(m=>{const p=m.primitives[0],g=new T.BufferGeometry;for(const[k,n,q]of[["POSITION","position",3],["NORMAL","normal",3],["TEXCOORD_0","uv",2],["JOINTS_0","skinIndex",4],["WEIGHTS_0","skinWeight",4]])g.setAttribute(n,new T.BufferAttribute(acc(p.attributes[k]),q));g.setIndex(new T.BufferAttribute(acc(p.indices),1));g.computeBoundingBox();return[g,m2[p.material]]});
+ // muzzle in the head's own axes, and the tips for the limp body: every joint points at the next one
+ const at=n=>new T.Matrix4().fromArray(ibm,J.findIndex(i=>G.nodes[i].name===n)*16),v=new T.Vector3,muz=new T.Vector3(0,0,-99);for(const[g]of geos){const p=g.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.z>muz.z&&v.y<A.bones.HD00[1])muz.copy(v)}}muz.x=0;muz.applyMatrix4(at("HD00"));
+ const B=A.bones,rag=[["BD01",B.NK00,.30,-.35,.5],["TL00",[0,B.TL00[1]-.5,B.TL00[2]-.35],.32,.8,.2],["HD00",[0,B.HD00[1]-.1,B.HD00[2]+.6],.75,1,.3]];for(const s of["L","R"])for(const[a,l]of[["FF",[.45,.95,1,.9]],["BF",[.75,1,1,.9]]])for(let i=0;i<4;i++){const n=a+s+"0"+i,q=B[n];rag.push([n,B[a+s+"0"+(i+1)]||[q[0],q[1]-.42,q[2]+.08],l[i],1,.14])}for(const g of rag)g[1]=new T.Vector3(...g[1]).applyMatrix4(at(g[0]));SP2={J,G,geos,clips,ibm,muz,rag,h:geos.reduce((b,g)=>Math.max(b,g[0].boundingBox.max.y),0)*SC}}
+// no two the same: grown ones 80-100% of the largest size, young ones 48-64%, and always a mix of both
+function size(){const y=animals.filter(a=>a.k<.7).length,g=animals.length-y;return (g&&!y||g&&y&&Math.random()<.45)?rnd(.48,.64):rnd(.8,1)}
+function make(x,y,z,k=size(),kind=SP2&&animals.filter(a=>a.kind2).length<animals.filter(a=>!a.kind2).length){const SP=kind&&SP2||SP1,{J,G,geos,clips,ibm}=SP;const root=new T.Group,body=new T.Group,bones=J.map(i=>{const n=G.nodes[i],b=new T.Bone;b.name=n.name;b.position.fromArray(n.translation);b.quaternion.fromArray(n.rotation);return b}),by={};bones.forEach(b=>by[b.name]=b);J.forEach((i,k)=>(G.nodes[i].children||[]).forEach(c=>{const q=J.indexOf(c);if(q>=0)bones[k].add(bones[q])}));
+ for(const[n,p]of[["NK02","NK01"],["TL01","TL00"],["TL02","TL01"],["TL03","TL02"]])if(!by[n]){by[n]=new T.Bone;by[p].add(by[n])}body.add(bones[0]);body.scale.setScalar(SC);root.add(body);const sk=new T.Skeleton(bones,J.map((_,k)=>new T.Matrix4().fromArray(ibm,k*16))),own=skins(),ms=new Set;for(const[g,m]of geos){const o=new T.SkinnedMesh(g,own(m));o.customDepthMaterial=biteable(m,true);ms.add(o.material).add(o.customDepthMaterial);o.bind(sk,new T.Matrix4);o.frustumCulled=false;o.castShadow=o.receiveShadow=true;body.add(o)}
+ const mx=new T.AnimationMixer(body),act={};for(const n in clips){act[n]=mx.clipAction(clips[n]);act[n].enabled=true;act[n].setEffectiveWeight(0);act[n].play()}act.land.setLoop(T.LoopOnce);act.land.clampWhenFinished=true;act.sleep.setLoop(T.LoopOnce);act.sleep.clampWhenFinished=true;
+ const a={id:ids++,kind2:SP===SP2,geos,rag:SP.rag,muz:SP.muz,sk,ms:[...ms],root,body,by,mx,act,w:{},clip:"idle",x,y,z,yaw:Math.random()<.5?1.4:-1.4,sp:0,k,len:SIZE*k,h:HGT*k,hp:0,c:new T.Vector3(x,y,z),ax:new T.Vector3(1,0,0),mind:new FlyBrain.Mind({seed:ids*31+(Math.random()*1e4|0)}),sn:{},tryT:rnd(0,3),touch:0,eaten:0,state:"idle",t:rnd(1,3),hunger:rnd(.35,.7),path:null,plant:null,th:0,om:0,leg:0,lo:0,vx:0,vy:0,sq:0,sv:0,pitch:0,roll:0,feet:["FFL03","FFR03","BFL02","BFR02"].map(n=>({b:by[n],x:0,z:0,sx:9,sz:9}))};
+ if(k<.7)by.HD00.scale.setScalar(1.16);mx.setTime(rnd(0,3));scene.add(root);animals.push(a);return a}
+function play(a,n,sp=1,dt=0){a.clip=n;for(const k in a.act){const g=k===n?1:0;a.w[k]=damp(a.w[k]??0,g,7,dt||1/30);a.act[k].setEffectiveWeight(a.w[k]<.003?0:a.w[k])}a.act[n].setEffectiveTimeScale(sp)}
+// every animal takes up room with its whole body: head, shoulders, hips and tail (place along the body, radius)
+const BODY=[[2.9,.5],[1.1,.85],[-.8,.85],[-2.8,.45],[-4.3,.3]],loose=b=>b.state==="held"||b.state==="fall"||b.state==="caught"||b.state==="swim",cr={x:0,z:0,t:0,m:0};
+// the turtle, when it walks on land
+const shell={a:null,parts(){const t=this.a;return t&&!t.held&&(t.state==='roam'||t.state==='bask'||t.state==='climb'||t.state==='return')&&gh(t.x,t.z)>WS-.04?[[t.x,t.z,t.len*.34]]:[]}};
+function crowd(a,x,z){let px=0,pz=0,tq=0,m=0;const s=Math.sin(a.yaw),c=Math.cos(a.yaw),S=SC*a.k;for(const b of animals){if(b===a||loose(b)||Math.hypot(x-b.x,z-b.z)>(a.len+b.len)*.65)continue;const u=Math.sin(b.yaw),w=Math.cos(b.yaw),Q=SC*b.k;
+  for(const[p,r]of BODY)for(const[q,e]of BODY){const dx=x+s*p*S-b.x-u*q*Q,dz=z+c*p*S-b.z-w*q*Q,d=Math.hypot(dx,dz)||.001,o=(r*S+e*Q)*1.12-d;if(o>0){px+=dx/d*o;pz+=dz/d*o;tq+=p*S*(c*dx-s*dz)/d*o;if(o>m)m=o}}}for(const B of [...beasts,shell])if(B.parts)for(const[X,Z,e]of B.parts())for(const[p,r]of BODY){const dx=x+s*p*S-X,dz=z+c*p*S-Z,d=Math.hypot(dx,dz)||.001,o=r*S+e-d;if(o>0){px+=dx/d*o;pz+=dz/d*o;tq+=p*S*(c*dx-s*dz)/d*o;if(o>m)m=o}}
+  cr.x=px;cr.z=pz;cr.t=tq;cr.m=m;return m}
+// how far a spot is from every other animal, and from where each of them is heading
+function room(x,z,a){let m=9;for(const b of animals){if(b===a||loose(b))continue;const u=Math.sin(b.yaw),w=Math.cos(b.yaw),Q=SC*b.k;for(const[q]of BODY)m=Math.min(m,Math.hypot(x-b.x-u*q*Q,z-b.z-w*q*Q));if(b.path&&(b.state==="walk"||b.state==="run")){const g=b.path[b.path.length-1];m=Math.min(m,Math.hypot(x-cx(g),z-cz(g)))}}return m}
+// path over the walkable map, keeping a body's width from rocks and the waterline
+function route(a,gx,gz){const s=cell(a.x,a.z),g=cell(gx,gz);if(s<0||g<0||!walk[g])return null;const N=GX*GY,busy=new Float32Array(N);for(const b of animals)if(b!==a&&!loose(b)){const u=Math.sin(b.yaw),w=Math.cos(b.yaw),Q=SC*b.k;for(const[q,e]of BODY){const R=e*Q+.8*SC*a.k,X=b.x+u*q*Q,Y=b.z+w*q*Q,n=Math.ceil(R/5*GX);const ci=Math.floor((X+2.5)/5*GX),cj=Math.floor(-Y/3*GY);for(let j=Math.max(0,cj-n);j<=Math.min(GY-1,cj+n);j++)for(let i=Math.max(0,ci-n);i<=Math.min(GX-1,ci+n);i++){const k=j*GX+i;if(Math.hypot(cx(k)-X,cz(k)-Y)<R)busy[k]=9}}}
+ const d=new Float64Array(N).fill(1e9),q=[[0,g]],push=v=>{let i=q.length;q.push(v);while(i){const p=i-1>>1;if(q[p][0]<=v[0])break;q[i]=q[p];i=p}q[i]=v},pop=()=>{const r=q[0],v=q.pop(),n=q.length;if(n){let i=0;for(;;){let k=2*i+1;if(k>=n)break;if(k+1<n&&q[k+1][0]<q[k][0])k++;if(q[k][0]>=v[0])break;q[i]=q[k];i=k}q[i]=v}return r},nx=new Int32Array(N).fill(-1);d[g]=0;
+ while(q.length){const[c0,c]=pop();if(c===s)break;if(c0>d[c])continue;const i=c%GX;for(const[e,w]of[[i?c-1:-1,1],[i<GX-1?c+1:-1,1],[c-GX,1],[c+GX,1],[i?c-GX-1:-1,1.42],[i<GX-1?c-GX+1:-1,1.42],[i?c+GX-1:-1,1.42],[i<GX-1?c+GX+1:-1,1.42]])if(e>=0&&e<N&&(walk[e]||e===s)){const v=c0+w*(1+Math.max(0,3.5-clear[e])*1.5+busy[e]);if(v<d[e]){d[e]=v;nx[e]=c;push([v,e])}}}
+ if(s!==g&&nx[s]<0)return null;const r=[];let c=s;while(c!==g&&r.length<400){c=nx[c];r.push(c)}r.push(g);return r}
+const inside=(x,z)=>{const c=cell(x,z);return c>=0&&walk[c]};
+function go(a,x,z,st){const p=route(a,x,z);if(!p)return false;a.path=p;a.pi=0;a.state=st;a.stuck=0;return true}
+function wander(a){const l=[];for(let i=0;i<24;i++){const c=free[Math.random()*free.length|0],w=Math.hypot(cx(c)-a.x,cz(c)-a.z);if(w>.3&&w<2.2)l.push([Math.min(room(cx(c),cz(c),a),.9)-.12*w+rnd(0,.2),c])}l.sort((p,q)=>q[0]-p[0]);for(const[,c]of l.slice(0,4))if(go(a,cx(c),cz(c),"walk"))return;a.state="idle";a.t=2}
+function seek(a){let b=null,bd=9,bc=-1;for(const p of plants){if(!p.eat||p.grow<.6&&!p.half||p.by||p.bite)continue;let k=-1,kd=9;for(const c of free){const e=Math.hypot(cx(c)-p.g.position.x,cz(c)-p.g.position.z);if(Math.abs(e-REACH*a.k)<.07){if(room(cx(c),cz(c),a)<.2+.22*a.k)continue;const f=Math.hypot(cx(c)-a.x,cz(c)-a.z);if(f<kd){kd=f;k=c}}}if(k>=0&&kd<bd){bd=kd;b=p;bc=k}}if(b&&go(a,cx(bc),cz(bc),"walk")){a.plant=b;b.by=a;return true}return false}
+// ---- where the water can be reached: walkable cells beside the water, with the direction to look
+const shore=[];if(WS)for(const c of free)for(let k=0;k<(PAL?36:12);k++){const an=k*Math.PI/6,rr=k<12?.17:k<24?.26:.34,x=cx(c)+Math.sin(an)*rr,z=cz(c)+Math.cos(an)*rr;if(x>WX[0]&&x<WX[1]&&x>-2.4&&x<2.4&&z<-.05&&z>-2.9&&gh(x,z)<WS-.005&&gh(cx(c),cz(c))<WS+.24&&gh(x+Math.sin(an)*.1,z+Math.cos(an)*.1)<WS-.01){shore.push({c,x:cx(c),z:cz(c),an,rr});break}}
+function seekWater(a){let b=null,bd=9;for(const q of shore){if(q.bad||room(q.x,q.z,a)<.2+.2*a.k)continue;const d=Math.hypot(q.x-a.x,q.z-a.z)+Math.random()*.3+Math.max(0,gh(q.x,q.z)-WS-.1)*4;if(d<bd){bd=d;b=q}}if(b&&go(a,b.x,b.z,"walk")){a.bank=b;return true}return false}
+function letGo(a){a.bank=null;if(a.plant){if(a.plant.by===a){a.plant.by=null;a.plant.bite=0}a.plant=null}}
+const frights=[];function scare(x,z,r,s=1){frights.push({x,z,r,s,t:1})}
+function bolt(a,f){letGo(a);let b=-1,bs=-1;for(let i=0;i<24;i++){const c=free[Math.random()*free.length|0],X=cx(c),Zc=cz(c),far=Math.hypot(X-f.x,Zc-f.z),me=Math.hypot(a.x-f.x,a.z-f.z),L=Math.hypot(X-a.x,Zc-a.z);if(L<.3||far<me+.22)continue;const u=clamp(((f.x-a.x)*(X-a.x)+(f.z-a.z)*(Zc-a.z))/(L*L),0,1),by=Math.hypot(a.x+(X-a.x)*u-f.x,a.z+(Zc-a.z)*u-f.z),v=far-.3*L-(u>0&&by<me*.8?1:0)-(room(X,Zc,a)<.25?.6:0);if(v>bs){bs=v;b=c}}return b>=0&&go(a,cx(b),cz(b),"run")}
+// ---- what the animal senses, left and right; the fly brain (brain/flybrain.js) turns this into walking, turning, eating, drinking, fleeing and sleeping
+const beasts=[];
+function senses(a){const s=a.sn;for(const k of["loomL","loomR","foodL","foodR","food","waterL","waterR","water"])s[k]=0;s.light=lightNow;s.night=nightNow;s.touch=a.touch;
+ const side=(x,z,v,l,r)=>{const b=Math.atan2(x-a.x,z-a.z)-a.yaw,q=Math.sin(b);s[l]=Math.max(s[l],v*(.5+.5*q));s[r]=Math.max(s[r],v*(.5-.5*q))};a.fear=null;let fm=0;
+ const see=(f,v)=>{if(v>.02){side(f.x,f.z,v,"loomL","loomR");if(v>fm){fm=v;a.fear=f}}};
+ for(const f of frights)see(f,f.s*f.t*clamp(1.4*(1-Math.hypot(f.x-a.x,f.z-a.z)/f.r),0,1));for(const b of beasts)for(const f of b.seen?b.seen():b.threats())see(f,(f.s??1)*clamp(1.4*(1-Math.hypot(f.x-a.x,f.z-a.z)/f.r),0,1));
+ for(const p of plants)if(p.eat&&(p.grow>.55||p.half)&&(!p.by||p.by===a)){const d=Math.hypot(p.g.position.x-a.x,p.g.position.z-a.z);if(d<1.8)side(p.g.position.x,p.g.position.z,Math.exp(-d/.9),"foodL","foodR")}
+ let w=null,wd=9;for(const q of shore){const d=Math.hypot(q.x-a.x,q.z-a.z);if(d<wd){wd=d;w=q}}if(w)side(w.x+Math.sin(w.an)*.15,w.z+Math.cos(w.an)*.15,Math.exp(-wd/1.1),"waterL","waterR");
+ if(a.state==="graze"&&a.plant)s.food=1;if(a.state==="drink")s.water=a.lip>.004?1:0;return s}
+// is there room to walk this way? (0 = blocked, 1 = open)
+function open(a,an){const s=Math.sin(an),c=Math.cos(an);for(const d of[.08,.16,.25,.34]){const e=d*(.55+.45*a.k);if(!inside(a.x+s*e,a.z+c*e))return d/.34*.8}return 1}
+const turn=(a,y,rate,dt)=>{let d=((y-a.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;const m=clamp(d*Math.min(1,7*dt),-rate*dt,rate*dt);a.yaw+=m;return Math.abs(d)};
+const REACH=bb.max.z*SC*.9,WALKV=3/2.7*SC,RUNV=4.2*SC;
+function think(a,dt){const yaw0=a.yaw;a.t-=dt;a.touch=Math.max(0,a.touch-dt*2);const o=a.mind.step(dt,senses(a)),M=a.mind;a.alert=a.fear||o.flee>.05?8:Math.max(0,(a.alert||0)-dt);const easy=a.alert>0?1:.8;a.o=o;a.tryT-=dt;let want=0;
+ if(a.state!=="land"){
+  if(o.flee>.2&&a.state!=="run"&&a.state!=="cower"){if(!bolt(a,a.fear||{x:a.x+Math.sin(a.yaw),z:a.z+Math.cos(a.yaw)})){letGo(a);a.path=null;a.state="cower";a.t=rnd(2.5,4.5);a.cowers=(a.cowers||0)+1}}
+  else if(o.rest&&a.state!=="sleep"&&a.state!=="run"){letGo(a);a.path=null;a.state="sleep";a.act.sleep.reset().play()}
+  else if(!o.rest&&a.state==="sleep"){a.state="look";a.t=rnd(1.5,3)}}
+ if(a.state==="walk"||a.state==="run"){const run=a.state==="run";let k=a.pi;while(k<a.path.length-1&&Math.hypot(cx(a.path[k])-a.x,cz(a.path[k])-a.z)<(run?.26:.16))k++;a.pi=k;const c=a.path[k],gx=cx(c),gz=cz(c),d=Math.hypot(gx-a.x,gz-a.z),off=turn(a,Math.atan2(gx-a.x,gz-a.z),run?4.5:1.9,dt);
+  want=Math.sqrt(a.k)*(run?RUNV*.8:WALKV*easy)*clamp(1.25-off*1.1,.12,1);const last=k>=a.path.length-1;if(last&&d<.05||a.stuck>2.5){const ok=a.stuck<=2.5;if(ok&&(a.plant||a.bank)){a.state="face";a.t=3}else{letGo(a);a.state=Math.random()<.5?"look":"idle";a.t=rnd(1,3)}}
+ }else if(a.state==="face"){const p=a.plant&&a.plant.g.position,to=p?Math.atan2(p.x-a.x,p.z-a.z):a.bank?a.bank.an:a.yaw,f=turn(a,to,1.8,dt);if(a.bank&&f>.35&&a.t<0){letGo(a);a.state="look";a.t=1}else if(f<.06||a.t<0){a.state=p?"graze":"drink";a.lipT=0;a.t=p?2.5:6;a.avg=1;a.sipT=0}}
+ else if(a.state==="graze"){a.avg=damp(a.avg,o.eat>0?1:0,1.2,dt);if(a.plant&&o.eat>0){if(a.avg>.6)a.t=1.6;a.plant.bite=Math.max(a.plant.bite,.02);a.ate=(a.ate||0)+dt}if(a.t<0||!a.plant||a.plant.wait>0){if(a.ate>2)a.meals=(a.meals||0)+1;a.ate=0;letGo(a);a.state="idle";a.t=rnd(1,2)}}
+ else if(a.state==="drink"){const wetLip=atEdge(a,dt);a.avg=damp(a.avg,o.drink>0?1:0,1.2,dt);if(o.drink>0){if(a.avg>.6)a.t=2.6;a.sipT-=dt;a.drank=(a.drank||0)+dt;if(a.sipT<0&&wetLip&&a.lipT>.8){a.sipT=rnd(.45,.8);sip(mz.x,mz.z,1.7);feel(a,mz.x,mz.z,1)}}if(a.t<0){if(a.drank>1.5)a.drinks=(a.drinks||0)+1;a.drank=0;letGo(a);a.state="look";a.t=rnd(1,2)}}
+ else if(a.state==="cower"){if(a.t<0){a.state="look";a.t=rnd(.8,1.6)}}
+  else if(a.state==="land"){if(a.t<0){a.state="look";a.t=rnd(1.5,3)}}
+ else if(a.state!=="sleep"){                                            // free: the brain's own walking and turning
+  const D=M.dbg||{};if(a.tryT<0){a.tryT=rnd(2,4);if(M.hunger>.35&&D.smell>.12&&M.hunger>=M.thirst)seek(a);else if(M.thirst>.35&&D.damp>.12)seekWater(a)}
+  if(a.state==="roam"||a.t<0){a.go=a.go?o.forward>.2:o.forward>.3;if(a.go){a.state="roam";const l=open(a,a.yaw+.75),r=open(a,a.yaw-.75),f=open(a,a.yaw);let w=-o.turn*1.5;a.dgT=(a.dgT||0)-dt;if(f<.75&&!a.dodge){a.dodge=l>r?1:l<r?-1:Math.random()<.5?1:-1;a.dgT=.7}else if(a.dodge&&f>=1&&a.dgT<0){a.dodge=0;a.dgT=.6}if(a.dodge)w=a.dodge*1.7;else if(w&&open(a,a.yaw+Math.sign(w)*.6)<1)w=0;a.tw=damp(a.tw||0,w,6,dt);a.yaw+=a.tw*dt;want=Math.sqrt(a.k)*WALKV*easy*clamp(.45+o.forward*.7,.5,1)*(f<.3?.25:f<.75?.6:1);if(a.stuck>2){a.stuck=0;wander(a)}}
+   else if(a.state==="roam"){a.state=Math.random()<.5?"look":"idle";a.t=rnd(1.5,4);a.stuck=0}}}
+ const m0=crowd(a,a.x,a.z),px=cr.x,pz=cr.z,tq=cr.t;let ahead=0;if(want){const e=.09*a.k+a.sp*.25;ahead=crowd(a,a.x+Math.sin(a.yaw)*e,a.z+Math.cos(a.yaw)*e)}
+ if(a.state!=="roam"&&(a.state!=="walk"&&a.state!=="run"||!a.path))a.wt=a.block=0;else if(ahead>m0+.004)a.wt=.45;if((a.wt=(a.wt||0)-dt)>0){want=0;a.block=(a.block||0)+dt;if(a.block>.7+.35*(a.id%3)){a.block=0;if(a.state==="roam")wander(a);else{const g=a.path[a.path.length-1];if(a.state==="run"){a.tries=0;letGo(a);a.path=null;a.state="cower";a.t=rnd(2,4);a.cowers=(a.cowers||0)+1}else if(a.tries=(a.tries||0)+1,a.tries>2||!go(a,cx(g),cz(g),a.state)){a.tries=0;letGo(a);wander(a)}}}}else if(want){a.block=Math.max(0,(a.block||0)-dt);if(!a.block)a.tries=0}
+ a.sp=damp(a.sp,want,want>a.sp?5:8,dt);
+ let nx=a.x+Math.sin(a.yaw)*a.sp*dt,nz=a.z+Math.cos(a.yaw)*a.sp*dt;{const l=Math.hypot(px,pz)||1,v=m0>.008?Math.min(.16,(m0-.008)*1.7):0;a.ux=damp(a.ux||0,px/l*v,5,dt);a.uz=damp(a.uz||0,pz/l*v,5,dt);a.uw=damp(a.uw||0,m0>.008?clamp(tq*22,-.6,.6):0,5,dt);nx+=a.ux*dt;nz+=a.uz*dt;a.yaw+=a.uw*dt}{const dy=(a.yaw-yaw0)/dt;a.yr=damp(a.yr||0,dy,16,dt);a.yaw=yaw0+a.yr*dt}
+ // down at the water it stands below the walkable ground: it steps back up first
+ a.back=0;if(!inside(a.x,a.z)&&(a.state==="look"||a.state==="idle"||a.state==="roam")){a.back=1;a.sp=0;a.stuck=0;const X=a.x-Math.sin(a.yaw)*.11*dt,Zc=a.z-Math.cos(a.yaw)*.11*dt;if(gh(X,Zc)>gh(a.x,a.z)-.003){a.x=X;a.z=Zc}else a.yaw+=.8*dt;nx=a.x;nz=a.z}
+ const moved=a.back||(!inside(a.x,a.z)&&gh(nx,nz)>gh(a.x,a.z)-.002)?(a.x=nx,a.z=nz,1):inside(nx,nz)?(a.x=nx,a.z=nz,1):inside(nx,a.z)?(a.x=nx,1):inside(a.x,nz)?(a.z=nz,1):0;if(want&&(!moved||a.sp<.02))a.stuck+=dt;
+ if(a.back)play(a,"walk",-.55,dt);else{const f=a.state==="land"?"land":a.sp>Math.sqrt(a.k)*WALKV*1.35?"run":a.sp>.02?"walk":a.state==="graze"||a.state==="drink"?"graze":a.state==="sleep"?"sleep":a.state==="look"?"look":"idle";play(a,f,f==="walk"?clamp(a.sp/WALKV/a.k,.35,1.7):f==="run"?clamp(a.sp/RUNV/a.k,.5,1.5):1,dt)}
+ const s=Math.sin(a.yaw),c=Math.cos(a.yaw),e=.14;a.pitch=damp(a.pitch,-Math.atan2(gh(a.x+s*e,a.z+c*e)-gh(a.x-s*e,a.z-c*e),2*e),6,dt);a.roll=damp(a.roll,Math.atan2(gh(a.x+c*.07,a.z-s*.07)-gh(a.x-c*.07,a.z+s*.07),.14)*.6,6,dt);
+ a.y=damp(a.y,gh(a.x,a.z),18,dt)}
+
+// ---- rings on the water, seen from above and at the glass
+const rings=Array.from({length:44},()=>{const m=new T.Mesh(new T.RingGeometry(.86,1,40),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.visible=false;m.t=9;scene.add(m);return m});
+function sip(x,z,f=1){const m=rings.reduce((p,q)=>q.t>p.t?q:p);m.t=0;m.f=f;m.position.set(x,WS+lvl+.003,z);m.visible=true;splash(PAL?x-.3:x,.012*f*Math.exp(-Math.max(0,-z-.3)*1.5))}
+function ringStep(dt){for(const m of rings){if(m.t>1.6){m.visible=false;continue}m.t+=dt;m.scale.setScalar(.015+m.t*.11*Math.sqrt(m.f));m.material.opacity=.34*(1-m.t/1.6)*lightNow}for(let i=frights.length-1;i>=0;i--)if((frights[i].t-=dt*1.4)<=0)frights.splice(i,1)}
+// ---- drops that fly up from a splash, and rain
+const SD=90,sp0=new Float32Array(SD*3).fill(-9),sv0=Array.from({length:SD},()=>[0,0,0]),sg=new T.BufferGeometry;let sn0=0;sg.setAttribute("position",new T.BufferAttribute(sp0,3));const spr=new T.Points(sg,new T.PointsMaterial({color:0xe4f0f2,size:.016,transparent:true,opacity:.7,depthWrite:false}));spr.frustumCulled=false;scene.add(spr);
+function drops(x,y,z,n,f){for(let i=0;i<n;i++){const k=sn0=(sn0+1)%SD,a=rnd(0,6.28),r=f*rnd(.1,.45);sp0.set([x+rnd(-.05,.05),y+.01,z+rnd(-.05,.05)],k*3);sv0[k]=[Math.cos(a)*r,f*rnd(.4,1.2),Math.sin(a)*r]}}
+const NR=460,rp=new Float32Array(NR*6).fill(-9),rd=Array.from({length:NR},()=>({y:-9,x:0,z:0,e:0,on:false})),rg=new T.BufferGeometry;rg.setAttribute("position",new T.BufferAttribute(rp,3));const rmat=new T.LineBasicMaterial({color:0xdfeaf0,transparent:true,opacity:.3,depthWrite:false}),rmesh=new T.LineSegments(rg,rmat);rmesh.frustumCulled=false;scene.add(rmesh);
+const roof=new Map;for(let i=0;i<D.solid.length;i+=3){const k=D.solid[i]+","+D.solid[i+1],y=D.solid[i+2]*.08+.04;if(!(roof.get(k)>y))roof.set(k,y)}
+const CAP=PAL?.045:.03;let rain=0,gloom=0,forced=null,snow=0,fsnow=false,icy=HOME.snow||"";
+const NS=560,fp=new Float32Array(NS*3).fill(-9),fs=Float32Array.from({length:NS},()=>rnd(.016,.038)),fl=Array.from({length:NS},()=>({on:false})),fgeo=new T.BufferGeometry;fgeo.setAttribute("position",new T.BufferAttribute(fp,3));fgeo.setAttribute("s",new T.BufferAttribute(fs,1));
+const flakes=new T.Points(fgeo,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{l:{value:1}},vertexShader:"attribute float s;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=s*1945./-p.z;}",fragmentShader:"uniform float l;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.93,.96,1.)*l,.85*smoothstep(1.,.25,d));}"}));flakes.frustumCulled=false;flakes.visible=false;scene.add(flakes);
+function snowStep(dt,want){snow=damp(snow,want,.25,dt);if(snow<.004&&!want)snow=0;const N=Math.round(Math.min(1,Math.sqrt(snow)*1.15)*NS);let any=false;
+ for(let i=0;i<NS;i++){const d=fl[i],k=i*3;if(!d.on){if(i<N&&Math.random()<dt*.6){d.on=true;d.x=rnd(-2.44,2.44);d.z=rnd(-2.9,-.08);d.y=rnd(4,4.7);d.v=.38+fs[i]*12;d.a=rnd(.02,.07);d.w=rnd(.7,1.8);d.p=rnd(0,6.28);const o=roof.get(Math.round(d.x/.08)+","+Math.round(-d.z/.08))??-9,w=soaked(d.x,d.z)?WS+lvl:-9;d.e=Math.max(gh(d.x,d.z),o,w)}else{fp[k+1]=-9;continue}}
+  any=true;d.y-=d.v*dt;d.p+=d.w*dt;if(d.y<=d.e){d.on=false;fp[k+1]=-9;continue}fp[k]=clamp(d.x+Math.sin(d.p)*d.a,-2.47,2.47);fp[k+1]=d.y;fp[k+2]=clamp(d.z+Math.cos(d.p*.8)*d.a,-2.95,-.04)}
+ flakes.visible=any;if(any){fgeo.attributes.position.needsUpdate=true;flakes.material.uniforms.l.value=mix(.3,1,lightNow)}
+ // a snowfall of about half an hour covers everything; it melts slowly, much slower while it still freezes
+ SNU.value=clamp(SNU.value+(snow>.02?Math.sqrt(snow)/1300:-1/(window.Weather&&Weather.freezing()?14400:2400))*dt,0,1);bgM.uniforms.li.value=mix(.3,1,lightNow)}
+function rainStep(dt){const all=forced??(window.Weather?Weather.rain(KIND==="desert"):0),ice=!!icy&&(forced!=null?fsnow:!!window.Weather&&Weather.snowing(icy)),want=ice?0:all;if(icy)snowStep(dt,ice?all:0);rain=damp(rain,want,.25,dt);if(rain<.004&&!want)rain=0;gloom=damp(gloom,window.Weather?Weather.gloom():0,.2,dt);
+ lvl=clamp(lvl+(rain>.03?CAP*Math.sqrt(rain)/420:-CAP/600)*dt,0,CAP);const N=Math.round(rain*NR);rmesh.visible=N>0||rd[0].on;
+ if(rmesh.visible){for(let i=0;i<NR;i++){const d=rd[i],k=i*6;if(!d.on){if(i<N&&Math.random()<dt*3){d.on=true;d.x=rnd(-2.46,2.46);d.z=rnd(-2.95,-.06);d.y=rnd(3.9,4.6);const w=WS&&d.x>WX[0]&&d.x<WX[1]&&gh(d.x,d.z)<WS;d.wet=w;d.e=Math.max(gh(d.x,d.z),w?WS+lvl:-9);const o=roof.get(Math.round(d.x/.08)+","+Math.round(-d.z/.08));if(o>d.e){d.e=o;d.wet=false}}else{rp[k+1]=rp[k+4]=-9;continue}}
+   d.y-=5.2*dt;if(d.y<=d.e){d.on=false;rp[k+1]=rp[k+4]=-9;if(d.wet){if(Math.random()<.5)sip(d.x,d.z,rnd(.25,.6))}else if(Math.random()<.3)drops(d.x,d.e,d.z,1,.35);continue}rp[k]=rp[k+3]=d.x;rp[k+2]=rp[k+5]=d.z;rp[k+1]=d.y;rp[k+4]=d.y+.085}rg.attributes.position.needsUpdate=true;rmat.opacity=.12+.22*lightNow}
+ for(let i=0;i<SD;i++){const k=i*3;if(sp0[k+1]<-5)continue;const v=sv0[i];v[1]-=7*dt;for(let j=0;j<3;j++)sp0[k+j]+=v[j]*dt;if(sp0[k+1]<Math.max(gh(sp0[k],sp0[k+2]),deep(cell(sp0[k],sp0[k+2]))?WS+lvl:-9))sp0[k+1]=-9}sg.attributes.position.needsUpdate=true;spr.material.opacity=.2+.5*lightNow;bgM.uniforms.dm.value=gloom}
+// ---- carrying: hangs from your hand like a small weight on a short line, legs trailing a little behind
+// the hand holds the middle of the neck; the rest of the body hangs from there by its own weight, the head stays up
+const CM=new T.Vector3(0,bb.max.y*.56,-.25),gripAt=J.map((_,k)=>k).filter(k=>G.nodes[J[k]].name==="NK01").map(k=>new T.Vector3().setFromMatrixPosition(new T.Matrix4().fromArray(ibm,k*16).invert()))[0];
+const HANG=.8*Math.atan2(gripAt.z-CM.z,Math.max(.05,gripAt.y-CM.y)),DROP=(gripAt.z-bb.min.z)*Math.sin(HANG)*SC,cw=new T.Vector3,qb=new T.Quaternion,eu=new T.Euler;
+let held=null;const ptr={x:0,y:3,z:-1,nx:0,ny:0};
+// a quick click drops a small one; keep pressing and it is a large one
+const PRESS=.28,grow=(a,k)=>{a.k=k;a.len=SIZE*k;a.h=HGT*k;a.by.HD00.scale.setScalar(k<.7?1.16:mix(1.16,1,clamp((k-.7)/.1,0,1)))};
+function hold(a,p,dt){const n=Math.max(1,Math.ceil(dt/.008)),h=dt/n,vx=(p.x-a.x)/Math.max(dt,.004),ax=clamp((vx-(a.pvx||0))/Math.max(dt,.004),-30,30);a.pvx=vx;a.x=p.x;a.y=p.y;a.z=p.z;
+ for(let i=0;i<n;i++){a.om+=(-22*Math.sin(a.th)-clamp(ax,-14,14)*.5*Math.cos(a.th)-a.om*2.95)*h;a.th=clamp(a.th+a.om*h,-.575,.575);a.lo+=((a.th*1.73-a.leg)*60-a.lo*5.2)*h;a.leg+=a.lo*h}a.sp=0;a.pitch=damp(a.pitch,0,6,dt);a.roll=damp(a.roll,0,6,dt);play(a,"held",.8,dt)}
+function seize(a){letGo(a);a.path=null;a.state="caught";a.by.NK01.getWorldPosition(va);a.x=va.x;a.y=va.y;a.z=va.z;a.pvx=0;a.eaten=0;a.dead=0;a.rig=a.tl=a.fl=a.sd=a.rd=a.nq=a.hn=null;a.cs=a.bl=a.pool=a.bt=a.gs=0;a.sx=undefined;a.lim=1;a.live=true;a.ht=a.uw=a.vg=0;a.tp=rnd(0,6);a.lc=a.bones=null;if(held===a)drop()}
+function gone(a){if(a.bones)a.bones.u.uC.value.w=0;const i=animals.indexOf(a);if(i>=0)animals.splice(i,1);scene.remove(a.root);a.state="gone";for(const m of a.ms)m.dispose();if(a.bit)for(const o of a.bit)o.material.dispose()}
+// ---- caught: the body is a limp weight. It hangs from a mouth or claw, lies on its side, sinks, goes down a throat or is picked apart
+const BITE_V=`#include <skinning_vertex>
+ if(uM.w>.5){vec3 w=(modelMatrix*vec4(transformed,1.)).xyz,p=w-uM.xyz;float s=dot(p,uD);vec3 q=p-s*uD;float l=length(q)+1e-5;
+  if(uM.w<1.5){float lim=uR.x+uR.y*max(0.,-s);if(s>0.)lim=uR.x*max(0.,1.-s/.06);s=min(s,.06);q*=min(1.,lim/l);}
+  else{float e=.005*(sin(q.x*140.)+sin(q.y*170.+2.)+sin(q.z*155.+1.)),a=s+e;if(uR.x>0.)q*=min(1.,uR.x/l);if(a>0.){q*=max(0.,1.-a/.05);s=-e;}vTn=smoothstep(-.010,0.,a);
+   if(uR.z>0.){float b=-s-uR.z+e;if(b>0.){q*=max(0.,1.-b/.05);s=-uR.z+e;}vTn=max(vTn,smoothstep(-.010,0.,b));}}
+  w=uM.xyz+s*uD+q;if(uO.w>=0.)w=uO.xyz+(w-uM.xyz+uD*uR.z*.5)*uO.w;transformed=(inverse(modelMatrix)*vec4(w,1.)).xyz;}`;
+const WT=(()=>{const t=tex(BT.splat[1],false);t.wrapS=t.wrapT=T.ClampToEdgeWrapping;return{value:t}})();
+function biteable(M,depth){const m=depth?new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}):M.clone();m.u={uM:{value:new T.Vector4(0,0,0,0)},uD:{value:new T.Vector3(0,0,1)},uR:{value:new T.Vector4(0,0,0,0)},uO:{value:new T.Vector4(0,0,0,-1)},uB:{value:new T.Vector4(0,2.2,2,0)},tW:WT,uG:GO};if(!depth)m.color=M.color;
+ m.onBeforeCompile=h=>{Object.assign(h.uniforms,m.u);h.vertexShader="uniform vec4 uM,uR,uO;uniform vec3 uD;varying float vTn;varying vec3 vBp;\n"+h.vertexShader.replace("void main() {","void main() {\nvTn=0.;vBp=position;").replace("#include <skinning_vertex>",BITE_V);if(!depth){M.onBeforeCompile(h);h.fragmentShader="varying float vTn;varying vec3 vBp;uniform float uG;uniform vec4 uB;uniform sampler2D tW;float bW;\n"+h.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\n{vec3 w=vBp-uB.xyz;float g=mix(3.4,1.35,uB.w),e=length(w)/(1.5*uB.w+.01),k=texture2D(tW,w.zy/g+.5).a;bW=min(1.,uB.w*2.)*smoothstep(1.15,.35,e)*max(k,smoothstep(.55,.15,e))*uG;}\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.008,.006),bW*.93);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.012,.010),vTn*.95*uG);bW=max(bW,vTn*uG);").replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,bW*.8);")}};
+ m.customProgramCacheKey=()=>depth?"biteD":"bite";if(!depth&&HOME.snow){m.u.uSnB={value:0};Snow.dress(m,m.u.uSnB)}return m}
+const skins=()=>{const by=new Map;return M=>{if(!by.has(M))by.set(M,biteable(M));return by.get(M)}};
+function cut(ms,mode,p,d,r,cone,len,o,sc){for(const m of ms){const u=m.u;u.uM.value.set(p.x,p.y,p.z,mode);u.uD.value.copy(d);u.uR.value.set(r,cone,len,0);o?u.uO.value.set(o.x,o.y,o.z,sc):u.uO.value.set(0,0,0,-1)}}
+const rq=new T.Quaternion,rr=new T.Quaternion,rm=new T.Matrix4,r1=new T.Vector3,r2=new T.Vector3,r3=new T.Vector3,rA=new T.Vector3,UPW=new T.Vector3(0,1,0),HALF=Math.min(bb.max.x,(bb.max.y-bb.min.y)*.42);
+const thick=a=>HALF*SC*a.k*.8,wetAt=p=>WS&&deep(cell(p.x,p.z))&&p.y<WS+lvl;
+/** turns the body so its head end looks along d, rolled over by roll, with the point A of the model at P; glides there from wherever it was */
+function rig(a,mode,d,roll,A,P,dt,soft=5){const S=SC*a.k;if(!a.rig){a.rig={q:new T.Quaternion,o:new T.Vector3,P:new T.Vector3,m:"",t:0};a.body.updateWorldMatrix(true,false);a.body.matrixWorld.decompose(a.rig.o,a.rig.q,r1)}
+ const r=a.rig;if(r.m!==mode){r.m=mode;r.t=0;r.P.copy(A).multiplyScalar(S).applyQuaternion(r.q).add(r.o)}r.t+=dt;a.ht+=dt;if(!a.live)a.dead+=dt;
+ r3.copy(d).normalize();r1.crossVectors(UPW,r3);if(r1.lengthSq()<1e-4)r1.set(1,0,0);r1.normalize();r2.crossVectors(r3,r1);rm.makeBasis(r1,r2,r3);rq.setFromRotationMatrix(rm).premultiply(rr.setFromAxisAngle(r3,roll));
+ const k=1-Math.exp(-dt*(soft+60*clamp((r.t-.5)/.7,0,1)**2)),kq=1-Math.exp(-dt*soft*1.4);r.q.slerp(rq,mode==="throat"&&r.t>1.2?k:kq);r.P.lerp(P,k);r.o.copy(r.P).sub(rA.copy(A).multiplyScalar(S).applyQuaternion(r.q));a.x=r.P.x;a.y=r.P.y;a.z=r.P.z;a.sp=0;play(a,"held",a.live?1+1.8*a.vg:1.2*Math.exp(-5*a.dead),dt)}
+/** every joint is a weight on the end of a bone: it falls, swings on, drags over the ground and stops at the limit of the joint
+    bone, end of it (in the model), how far it can bend, how much it hangs, thickness */
+const RAG=[["BD01",[0,2.18,1.39],.30,-.35,.5],["TL00",[0,2.62,-2.82],.32,.8,.4],["TL01",[0,2.65,-3.78],.45,1,.25],["TL02",[0,2.64,-4.86],.55,1,.18],["TL03",[0,2.6,-5.9],.6,1,.12],["NK02",[0,2.4,3.3],.55,1,.35],["HD00",[0,2.0,3.5],.75,1,.3]];
+for(const s of[1,-1])for(const[n,e,l]of[["0",[.57,2.0,1.15],.45],["1",[.57,1.34,1.06],.95],["2",[.57,.57,1.18],1.0],["3",[.57,.02,1.4],.9]])RAG.push([(s>0?"FFL0":"FFR0")+n,[e[0]*s,e[1],e[2]],l,1,.14]);
+for(const s of[1,-1])for(const[n,e,l]of[["0",[.59,1.2,-.96],.75],["1",[.59,.3,-.92],1.0],["2",[.59,.02,-.6],.9]])RAG.push([(s>0?"BFL0":"BFR0")+n,[e[0]*s,e[1],e[2]],l,1,.14]);
+for(const g of RAG){const k=J.findIndex(i=>G.nodes[i].name===g[0]);g[1]=new T.Vector3(...g[1]).applyMatrix4(new T.Matrix4().fromArray(ibm,k*16))}
+const gB=new T.Vector3,gR=new T.Vector3,gU=new T.Vector3,gW=new T.Vector3,gQ=new T.Quaternion,gP=new T.Quaternion,gI=new T.Quaternion,ID=new T.Quaternion;
+function ragdoll(a,dt){const m=a.rig.m,thr=m==="throat",S=SC*a.k,first=!a.rd,st=a.live?15:1.1+13*Math.exp(-5*a.dead);const RG=a.rag||RAG;if(first)a.rd=RG.map(()=>({x:new T.Vector3,v:new T.Vector3}));a.kq=a.kq||[];a.lim=damp(a.lim??1,thr?.45:1,3,dt);
+ for(let i=0;i<RG.length;i++){const[n,tip,lim,hang,th]=RG[i],b=a.by[n],s=a.rd[i];b.updateWorldMatrix(false,false);gB.setFromMatrixPosition(b.matrixWorld);gR.copy(tip).applyMatrix4(b.matrixWorld);gU.subVectors(gR,gB);const len=gU.length();gU.divideScalar(len);if(first){s.x.copy(gR);s.v.set(0,0,0)}
+  if(s.x.distanceToSquared(gR)>1){s.x.copy(gR);s.v.set(0,0,0)}
+  gW.copy(s.x);const wet=inWater(gW.x,gW.y,gW.z);s.v.multiplyScalar(Math.exp(-(wet?4.5:1.4)*dt));s.v.y-=(thr?0:wet?.7:9)*hang*dt;s.x.addScaledVector(s.v,dt).lerp(gR,1-Math.exp(-st*dt));
+  const fl=gh(s.x.x,s.x.z)+th*S*.55;let on=false;if(s.x.y<fl){s.x.y=fl;on=true}
+  s.x.sub(gB);if(s.x.lengthSq()<1e-8)s.x.copy(gU);s.x.normalize();gQ.setFromUnitVectors(gU,s.x);const an=2*Math.acos(clamp(Math.abs(gQ.w),0,1)),mx=lim*a.lim;if(an>mx){gP.copy(ID).slerp(gQ,mx/an);gQ.copy(gP)}
+  s.x.copy(gU).applyQuaternion(gQ).multiplyScalar(len).add(gB);s.v.subVectors(s.x,gW).divideScalar(Math.max(dt,.004)).clampLength(0,3.2);if(on){s.v.x*=.55;s.v.z*=.55;s.v.y=0}
+  a.kq.push([b,b.quaternion.clone()]);b.parent.getWorldQuaternion(gP);gI.copy(gP).invert();b.quaternion.premultiply(gP).premultiply(gQ).premultiply(gI);b.updateMatrixWorld(true)}
+ a.gs=damp(a.gs||0,m==="drag"?1:0,9,dt);if(a.gs>.01)teeth(a,dt)}
+/** the bitten piece of neck does not move between the teeth: the body is turned and shifted around it, so everything else thrashes instead */
+const tD=new T.Quaternion,tN=new T.Quaternion,tV=new T.Vector3,tH=new T.Vector3;
+function about(a,q,at){a.body.position.sub(at).applyQuaternion(q).add(at);a.body.quaternion.premultiply(q);a.body.updateMatrixWorld(true)}
+function pin(a,p){const w=a.gs>.95?1:a.gs;a.by.NK01.getWorldPosition(tV);a.body.position.addScaledVector(tH.copy(p).sub(tV),w);a.body.updateMatrixWorld(true)}
+function teeth(a,dt){const r=a.rig,n=a.by.NK01;n.getWorldQuaternion(tN);tD.copy(r.q).invert().multiply(tN);if(!a.nq)a.nq=tD.clone();else a.nq.slerp(tD,1-Math.exp(-(a.live?.8:3)*dt));
+ tD.copy(r.q).multiply(a.nq).multiply(tN.invert());tN.copy(ID).slerp(tD,a.gs);n.getWorldPosition(tV);about(a,tN,tV);pin(a,r.P);
+ // the turned body stays out of the sand
+ tH.set(0,CM.y,bb.min.z*.45).applyMatrix4(a.body.matrixWorld);const need=gh(tH.x,tH.z)+thick(a)*.8-tH.y;if(need>0){tH.sub(r.P);const l=tH.length(),h=Math.hypot(tH.x,tH.z)||1e-4;tV.set(-tH.z/h,0,tH.x/h);tN.setFromAxisAngle(tV,Math.min(.6,need/l));tD.copy(tN);tV.copy(tH).applyQuaternion(tN);if(tV.y<tH.y)tD.invert();about(a,tD,r.P)}}
+/** still alive in the mouth or claw: it kicks, twists and throws its head and tail to get out, in bursts, and tires slowly */
+const tR=new T.Vector3,tU=new T.Vector3;function thrash(a,dt){const b=.62+.38*Math.sin(a.ht*1.9+a.id)*Math.sin(a.ht*.83+2),g=a.live?b*(a.uw>0?clamp(2.6-1.1*a.uw,.25,1.25):Math.max(.55,Math.exp(-a.ht/40))):0;a.vg=damp(a.vg,g,a.live?6:9,dt);if(a.vg<.01)return;a.tp+=dt*(8+5*a.vg);
+ const q=a.tp,v=a.vg;tR.set(1,0,0).transformDirection(a.body.matrixWorld);tU.set(0,1,0).transformDirection(a.body.matrixWorld);a.kq=a.kq||[];const tw=(n,x,k)=>{const o=a.by[n];a.kq.push([o,o.quaternion.clone()]);twist(o,x,k*v)};
+ tw("BD01",tU,.32*Math.sin(q*.5));tw("NK02",tU,.30*Math.sin(q*.62+1));tw("HD00",tU,.42*Math.sin(q*.62+.4));tw("HD00",tR,.22*Math.sin(q*.9));for(let i=0;i<3;i++)tw("TL0"+i,tU,.34*Math.sin(q*.5+2.4-i*.8));
+ for(const[n,o]of[["FFL0",0],["FFR0",2.6],["BFL0",3.9],["BFR0",1.2]]){tw(n+"1",tR,.62*Math.sin(q+o));tw(n+"2",tR,(n[0]==="B"?-.45:.45)*(1+Math.sin(q+o-1.1))*.6)}}
+function kill(a){if(!a.live)return;a.live=false;a.dead=0}
+// ---- what is left: the game's own bones, uncovered bite by bite; the fish or the butterflies nibble them away
+const BONE=[];for(const q of BLOOD.bones){const g=new T.BufferGeometry,f=k=>new Float32Array(bytes(q[k]).buffer);g.setAttribute("position",new T.BufferAttribute(f("p"),3));g.setAttribute("normal",new T.BufferAttribute(f("n"),3));g.setAttribute("uv",new T.BufferAttribute(f("u"),2));g.setIndex(new T.BufferAttribute(new Uint32Array(bytes(q.i).buffer),1));const t=tex(await loadImg(q.t),true);t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;BONE.push([g,t])}
+const rest_=[],BONES_S=600;function addBones(a){const g=new T.Group,u={uC:{value:new T.Vector4(0,0,0,1)},uE:{value:new T.Vector3(0,0,1)},uF:{value:1},uN:{value:0},uG:GO},c=a.c,y=Math.max(a.fl?a.low:-9,gh(c.x,c.z)),e=.09,flat=y-gh(c.x,c.z)<.03;
+ r2.set(flat?-(gh(c.x+e,c.z)-gh(c.x-e,c.z))/(2*e):0,1,flat?-(gh(c.x,c.z+e)-gh(c.x,c.z-e))/(2*e):0).normalize();r3.copy(a.ax).addScaledVector(r2,-a.ax.dot(r2)).normalize();r1.crossVectors(r2,r3);rm.makeBasis(r1,r2,r3);g.quaternion.setFromRotationMatrix(rm);g.position.set(c.x,y,c.z);g.scale.setScalar(a.len*.95);
+ for(const[q,t]of BONE){const m=new T.MeshStandardMaterial({map:t,roughness:.8,side:T.DoubleSide});m.color=mats[0].color;m.onBeforeCompile=h=>{Object.assign(h.uniforms,u);h.vertexShader="varying vec3 vWp;\n"+h.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;");mats[0].onBeforeCompile(h);h.fragmentShader="varying vec3 vWp;uniform vec4 uC;uniform vec3 uE;uniform float uF,uG,uN;\n"+h.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\nif(uC.w>.5&&dot(vWp-uC.xyz,uE)<-.012)discard;if(uN>0.){vec3 nc=floor(vWp*42.);if(fract(sin(dot(nc,vec3(12.9898,78.233,37.719)))*43758.5453)<uN)discard;}diffuseColor.rgb=mix(diffuseColor.rgb*1.25,vec3(.26,.02,.016),uG*uF*(.35+.4*fract(sin(dot(floor(vMapUv*24.),vec2(12.9,78.2)))*43758.5)));")};m.customProgramCacheKey=()=>"bones";const o=new T.Mesh(q,m);o.castShadow=o.receiveShadow=true;g.add(o)}
+ scene.add(g);const b={g,u,t:0,y};rest_.push(b);return b}
+function boneStep(dt){for(let i=rest_.length-1;i>=0;i--){const b=rest_[i];if(b.u.uC.value.w>.5)continue;b.t+=dt;b.u.uF.value=.12+.88*Math.exp(-b.t/45);
+ if(!b.pts){b.pts=[];b.left=1;b.g.updateMatrixWorld(true);const v=new T.Vector3,o=new T.Vector3;for(const m of b.g.children){const p=m.geometry.attributes.position;for(let k=0;k<30;k++){v.fromBufferAttribute(p,Math.random()*p.count|0).applyMatrix4(m.matrixWorld);b.pts.push([v.x,v.y,v.z])}}for(const p of b.pts){o.x+=p[0]/b.pts.length;o.y+=p[1]/b.pts.length;o.z+=p[2]/b.pts.length}b.x=o.x;b.y0=b.y;b.y=o.y;b.z=o.z;b.wet=soaked(o.x,o.z)&&o.y<WS+lvl-.08;b.eat=f=>{b.left-=f;b.nib=(b.nib||0)+f}}
+ b.u.uN.value=clamp(1-b.left,0,1);if(b.left<.45)for(const o of b.g.children)o.castShadow=false;if(b.left<=0){scene.remove(b.g);for(const o of b.g.children)o.material.dispose();rest_.splice(i,1);b.gone=true}}}
+const scraps=()=>{const l=rest_.filter(b=>b.pts&&b.left>0);if(corpse&&corpse.pts&&corpse.left>0)l.push(corpse);return l};
+// ---- life and death of the main creature: without food or water its health runs out in eight hours, fed and watered it comes back in half an hour
+const STARVE=8*3600,LIFE="life_"+KIND;let corpse=null,saveT=0;
+function vital(B,dt){const m=B.mind;if(!B.die)return;if(B.health===undefined){B.health=1;if(!TEST)try{const q=JSON.parse(localStorage[LIFE]||"null");if(q){B.health=clamp(+q.h||0,.02,1);m.energy=clamp(+q.e||0,0,1);m.water=clamp(+q.w||0,0,1);m.tired=clamp(+q.t||0,0,1)}}catch{}}
+ if(!corpse){const bad=(m.energy<=0?1:0)+(m.water<=0?1:0);B.health=clamp(B.health+(bad?-dt*bad/STARVE:m.energy>.3&&m.water>.3?dt/1800:0)-((B.o2??1)<=0?dt/40:0),0,1);if(!TEST&&(saveT-=dt)<0){saveT=5;try{localStorage[LIFE]=JSON.stringify({h:B.health,e:m.energy,w:m.water,t:m.tired})}catch{}}
+  if(B.health<=0&&B.die())corpse={t:0,left:1,n:0};return}
+ const c=corpse;c.t+=dt;if(!c.pts&&c.t>16){const x=B.pos.x,z=B.pos.z;c.pts=[];for(let i=0;i<60;i++){const f=rnd(-.42,.42)*B.len,X=x+B.ax.x*f+rnd(-.08,.08),Zc=z+B.ax.z*f+rnd(-.08,.08);c.pts.push([X,Math.max(gh(X,Zc)+.03,B.pos.y+rnd(-.05,.06)),Zc])}c.x=x;c.y=B.pos.y;c.z=z;c.wet=PAL;c.eat=f=>{c.left-=f/8}}
+ if(c.left>0){soilU.uN.value=1-c.left;if(c.left<.5)B.g.traverse(o=>{if(o.isMesh)o.castShadow=false});return}
+ if(!c.end){c.end=c.t;B.g.visible=false}else if(c.t-c.end>20){m.energy=m.water=.7;m.tired=.2;m.asleep=m.need=m.spent=false;B.health=1;B.revive();B.g.visible=true;B.g.traverse(o=>{if(o.isMesh)o.castShadow=true});corpse=null;c.t=0;born=3}}
+let born=0;
+/** the place along the body where f of it is gone */
+const alongP=(a,f,o)=>o.set(0,CM.y,bb.max.z-f*LEN).applyMatrix4(a.body.matrixWorld);
+/** takes f of the body away from the head on and shows the bones there; c = the piece in a claw or mouth {f0,f1,p,sc} */
+function peel(a,f,c){a.eaten=f;if(f>0){if(!a.bones)a.bones=addBones(a);alongP(a,f,rw);cut(a.ms,2,rw,a.ax,0,0,0);a.bones.u.uC.value.set(rw.x,rw.y,rw.z,1);a.bones.u.uE.value.copy(a.ax)}
+ if(c&&!a.bit){a.bit=[];const s=skins();for(const[g,M]of a.geos){const o=new T.SkinnedMesh(g,s(M));o.bind(a.sk,new T.Matrix4);o.frustumCulled=false;a.body.add(o);a.bit.push(o)}}
+ if(a.bit)for(const o of a.bit)o.visible=!!c;if(c)cut(a.bit.map(o=>o.material),2,alongP(a,c.f0,rw),a.ax,.034,0,(c.f1-c.f0)*LEN*SC*a.k,c.p,c.sc)}
+/** one bite at p, with a pull towards (x,y,z) */
+function chomp(a,p,x,y,z){kill(a);bleed(p,.75,16);if(PAL)smear(0,.4);yank(a,x,y,z)}
+/** a pull on the body, e.g. when a claw tears at it */
+function yank(a,x,y,z){if(a.rd)for(const s of a.rd)s.v.add(gB.set(x*rnd(.5,1.2),y*rnd(.5,1.2),z*rnd(.5,1.2)))}
+function wound(a,dt){const p=a.by.NK01.getWorldPosition(gB),m=a.rig.m,D=a.ht;if(a.live&&wetAt(p)&&wetAt(a.c)&&(a.uw+=dt)>2)kill(a);if(!a.bl){a.bl=.05;bleed(p,1,24);SOIL.forEach((z,i)=>smear(i,PAL?.55:i?.25:.4));yank(a,rnd(-.5,.5),.5,0)}a.bl=Math.min(1,a.bl+dt*.45);const all=a.bit?a.ms.concat(a.bit.map(o=>o.material)):a.ms;for(const q of all)q.u.uB.value.set(gripAt.x,gripAt.y,gripAt.z,a.bl);
+ const wet=inWater(p.x,p.y,p.z);a.bt=(a.bt||0)-dt;if(a.bt<0&&m!=="throat"){a.bt=wet?.16+.03*Math.min(D,14):Math.min(.7,.05+.03*D);bleed(p,wet?.6:.28,wet?1:2)}else if(a.bt<0){a.bt=.55;if(wet)bleed(p,.5,1);else bleed(p,.2,1)}
+ if(m==="drag"&&!wet){const g=gh(p.x,p.z);if(a.sx===undefined||Math.hypot(p.x-a.sx,p.z-a.sz)>.055){if(a.sx!==undefined&&p.y-g<.4)stain(p.x,p.z,.055*a.k,clamp(.95-D*.025,.35,.9),BT.splat[4],Math.atan2(-(p.z-a.sz),p.x-a.sx)*-1+.6,.1,.75);a.sx=p.x;a.sz=p.z}}
+ if(m==="lie"&&!a.pool){a.pool=1;stain(p.x,p.z,.17*a.k,.92,BT.pool,rnd(0,6.28),16);stain(p.x+rnd(-.03,.03),p.z,.13*a.k,.9,BT.splat[1])}}
+function poseRig(a,dt){const r=a.rig;a.root.position.set(0,0,0);a.root.quaternion.identity();a.body.position.copy(r.o);a.body.quaternion.copy(r.q);a.body.scale.setScalar(SC*a.k);a.root.updateMatrixWorld(true);a.c.copy(CM).applyMatrix4(a.body.matrixWorld);a.ax.set(0,0,1).transformDirection(a.body.matrixWorld);
+ thrash(a,dt);ragdoll(a,dt);wound(a,dt)}
+const lx=new T.Vector3;
+/** held by the neck at p; the rest trails over the ground or hangs down in the water, never through the one that holds it */
+/** the bitten piece turns along with the jaw or claw, as far as a neck bends; the heavy body behind it follows later */
+const jN=new T.Quaternion,jW=new T.Quaternion,jD=new T.Quaternion;function jawTurn(a,hq,dt){const n=a.by.NK01;n.getWorldQuaternion(jN);jW.copy(hq).invert().multiply(jN);if(!a.hn){a.hn=jW.clone();return}const far=a.hn.angleTo(jW);a.hn.slerp(jW,Math.max(1-Math.exp(-1.6*dt),far>1.2?1-1.2/far:0));jD.copy(hq).multiply(a.hn).multiply(jN.invert());if(jD.w<0)jD.set(-jD.x,-jD.y,-jD.z,-jD.w);
+ const an=2*Math.acos(clamp(jD.w,0,1));if(an<.002)return;const lim=.75,to=lim*Math.tanh(an/lim);jW.copy(ID).slerp(jD,to/an*a.gs);(a.kq=a.kq||[]).push([n,n.quaternion.clone()]);n.parent.getWorldQuaternion(jN);n.quaternion.premultiply(jN).premultiply(jW).premultiply(jN.invert());n.updateMatrixWorld(true)}
+function drag(a,p,yaw,reach,dt,cross,hq){const S=SC*a.k,L=(gripAt.z-bb.min.z*.45)*S,rad=thick(a);if(!a.tl){a.body.updateWorldMatrix(true,false);a.tl=new T.Vector3(0,CM.y,bb.min.z*.45).applyMatrix4(a.body.matrixWorld);a.tv=0}
+ const t=a.tl,wet=wetAt(t);a.tv=wet?damp(a.tv,-.30,4,dt):Math.max(-2.2,a.tv-7*dt);t.y+=a.tv*dt;if(a.vg>.02){const w=.14*a.vg*Math.sin(a.tp*.5)*dt;t.x+=Math.cos(yaw+1.6*(a.cs||0))*w;t.z-=Math.sin(yaw+1.6*(a.cs||0))*w;t.y+=.22*a.vg*Math.max(0,Math.sin(a.tp*.5+1))*dt}for(let i=0;i<3;i++){t.sub(p);if(t.lengthSq()<1e-6)t.set(Math.sin(yaw),0,Math.cos(yaw));const h=Math.hypot(t.x,t.z),an=Math.atan2(t.x,t.z),of=Math.atan2(Math.sin(an-yaw),Math.cos(an-yaw)),nh=Math.max(h,L*.12);if(cross&&!a.cs)a.cs=of<0?-1:1;const w=yaw+(cross?a.cs*clamp(of*a.cs<-1.6?2.05:of*a.cs,1.2,2.05):clamp(of,-reach,reach));t.x=Math.sin(w)*nh;t.z=Math.cos(w)*nh;t.setLength(L);if(cross){const m=-L*(wet?.42:.62);if(t.y<m){t.y=m;const q=Math.sqrt(L*L-m*m)/Math.max(1e-4,Math.hypot(t.x,t.z));t.x*=q;t.z*=q;a.tv*=.5}}t.add(p);t.x=clamp(t.x,-2.38,2.38);t.z=clamp(t.z,-2.9,-.12);const g=gh(t.x,t.z)+rad;if(t.y<g){t.y=g;a.tv=0}}
+ const low=t.y<gh(t.x,t.z)+rad+.02;a.side=damp(a.side||0,(low?a.live?.7:1.25:.35)+.10*a.vg*Math.sin(a.tp*.45),a.live?6:3,dt);if(low&&!wet&&a.rig&&(a.dst=(a.dst||0)-dt)<0){a.dst=.16;if(a.lx!==undefined&&Math.hypot(t.x-a.lx,t.z-a.lz)>.012){puff(t.x,t.y-rad,t.z,PAL?1:3,.07);stamp(t.x,t.z,.016,.22)}a.lx=t.x;a.lz=t.z}
+ r1.copy(p).sub(t);rig(a,"drag",rv.copy(r1),a.side,gripAt,p,dt,9);if(a.gs>.01){a.rig.P.lerp(p,a.gs>.95?1:a.gs);pin(a,a.rig.P);if(hq)jawTurn(a,hq,dt)}}
+const rv=new T.Vector3,rw=new T.Vector3,rx=new T.Vector3;
+/** lies on its side under the claws at m, f of it eaten; c = the piece in a claw {f0,f1,p,sc} */
+function lay(a,m,d,f,dt,c){const S=SC*a.k;rx.set(0,CM.y,bb.max.z-.3*LEN);rv.copy(m);rv.y=gh(m.x,m.z)+thick(a);rw.copy(rv).addScaledVector(d,-LEN*S*.5);rw.y=gh(rw.x,rw.z)+thick(a);rw.subVectors(rv,rw).normalize();rig(a,"lie",rw,1.45+.22*a.vg*Math.sin(a.tp*.5),rx,rv,dt,5);
+ if(c&&c!==a.lc){a.lc=c;r1.copy(rv);r1.y+=.02;chomp(a,r1,-d.x*.9,.7,-d.z*.9);if(Math.random()<.6)stain(r1.x+rnd(-.06,.06),r1.z+rnd(-.06,.06),rnd(.06,.11)*a.k,.85)}peel(a,f,c)}
+/** let go in the water: limp, on its side, down to the bottom or on to wood or stone; true once it lies there */
+function sink(a,dt){kill(a);const rad=thick(a);if(!a.fl){a.fl=new T.Vector3().copy(CM).applyMatrix4(a.body.matrixWorld);a.fv=0;a.sd=a.ax.clone();a.low=gh(a.fl.x,a.fl.z);for(let i=0;i<hard.length;i+=3){const x=hard[i]*.08-a.fl.x,z=-hard[i+1]*.08-a.fl.z,y=hard[i+2]*.08;if(x*x+z*z<.012&&y<a.fl.y-.05)a.low=Math.max(a.low,y)}}
+ const end=a.low+rad;a.fv=damp(a.fv,-.24,2,dt);a.fl.y=Math.max(end,a.fl.y+a.fv*dt);const u=clamp((a.fl.y-end)/.3,0,1);rw.copy(a.sd);rw.y=rw.y*.5*u-.25*u;rig(a,"sink",rw,1.45-.5*u,CM,a.fl,dt,1.6);return a.fl.y<=end+.002}
+
+// the neck is between your fingers: it is where the cursor is, always; only the depth glides and only the body swings
+function carry(a,dt){const s=dropSpot(ptr.x,ptr.z),gy=Math.max(gh(s.x,s.z),deep(cell(s.x,s.z))?WS:-9),n=Math.max(1,Math.ceil(dt/.008)),h=dt/n;a.z=damp(a.z,Math.min(-.24,s.z+(a.push||0)),9,dt);
+ if(a.big){a.heldT+=dt;if(a.heldT>PRESS)grow(a,Math.min(a.big,a.k+3*dt))}
+ const p=aim(ptr.nx,ptr.ny,a.z),x=clamp(p[0],-2.4,2.4),v=clamp((x-a.x)/Math.max(dt,.004),-6,6),v0=a.vx;a.x=x;a.y=clamp(p[1],gy+DROP*a.k*.95+.04,4.6);
+ for(let i=0;i<n;i++){const v1=a.vx;a.vx+=(v-a.vx)*(1-Math.exp(-22*h));const ax=(a.vx-v1)/h;
+  a.om+=(-22*Math.sin(a.th)-clamp(ax,-14,14)*.63*Math.cos(a.th)-a.om*2.95)*h;a.th=clamp(a.th+a.om*h,-.575,.575);a.lo+=((a.th*1.73-a.leg)*60-a.lo*5.2)*h;a.leg+=a.lo*h} const pen=hit(a);a.push=pen>.04?Math.min(2.6,(a.push||0)+pen*22*dt):pen>0?a.push:Math.max(0,(a.push||0)-.5*dt);
+ if(Math.abs(a.vx)>.25)turn(a,a.vx>0?1.35:-1.35,2.2,dt);a.sp=0;a.pitch=damp(a.pitch,0,6,dt);a.roll=damp(a.roll,0,6,dt);play(a,"held",.8,dt)}
+function fall(a,dt){a.vy-=16*dt;a.vy*=Math.exp(-Math.min(a.leaf||0,2.2)*7*dt);a.y+=a.vy*dt;a.x+=clamp(a.vx,-.4,.4)*dt*.3;const s=a.to;a.x=damp(a.x,s.x,9,dt);a.push=0;a.z=damp(a.z,s.z,9,dt);a.th=damp(a.th,(a.leaf||0)>.1?.16*Math.sin(a.y*9):0,9,dt);a.leg=damp(a.leg,0,9,dt);play(a,"held",1.4,dt);const g=gh(a.x,a.z);
+ if(WS&&g<WS-.03&&a.x>WX[0]&&a.x<WX[1]&&deep(cell(s.x,s.z))&&a.y<WS+lvl-a.h*.45){const v=-a.vy;a.state="swim";a.vy=-v*.42;a.vx=0;a.wetT=1.1;a.path=null;a.pathT=0;a.stuck=0;a.sp=0;a.touch=1;splash(a.x,(PAL?.16:.09)*v*a.k*Math.exp(-Math.max(0,-a.z-.4)*.8));for(let i=0;i<3;i++)sip(a.x+rnd(-.06,.06),a.z+rnd(-.06,.06),2+i*2);drops(a.x,WS+lvl,a.z,26,v*.32);scare(a.x,a.z,.7,.4);return}
+ if(a.y<=g){if(!inside(a.x,a.z)){a.x=s.x;a.z=s.z}a.y=gh(a.x,a.z);const v=-a.vy;a.vy=0;a.vx=0;a.sv=-v*.55;a.state="land";if(SN)SN.press(a.x,a.z,a.len*.22,.4);a.t=1.5;a.touch=1;for(const b of animals)if(b!==a)b.touch=Math.max(b.touch,.0);scare(a.x,a.z,.55,.45);a.act.land.reset().play();a.act.land.time=.45;puff(a.x,g,a.z,PAL?8:16,.10+v*.05);for(const f of a.feet){f.sx=9}if(WS)splash(PAL?a.x-.5:a.x,(PAL?.05:.03)*v*Math.exp(-Math.max(0,-a.z-.4)));}}
+// cells an animal can cross while swimming: water without rock or wood at the surface, and open ground
+const wade=new Uint8Array(GX*GY);{const bad=new Uint8Array(GX*GY);for(let i=0;i<hard.length;i+=3){const y=hard[i+2]*.08;if(y<WS-.16||y>WS+.34)continue;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const c=cell(hard[i]*.08+a*.07,-hard[i+1]*.08+b*.07);if(c>=0)bad[c]=1}}for(let c=0;c<wade.length;c++){const x=cx(c),z=cz(c);wade[c]=walk[c]||WS&&!bad[c]&&x>WX[0]&&x<WX[1]&&x>-2.36&&x<2.36&&z<-.14&&z>-2.86&&gh(x,z)<WS+.20?1:0}}
+function ashore(a){const s=cell(a.x,a.z);if(s<0)return null;const from=new Int32Array(GX*GY).fill(-1),q=[s];from[s]=s;for(let n=0;n<q.length;n++){const c=q[n];if(walk[c]&&clear[c]>=2&&room(cx(c),cz(c),a)>.15){const p=[c];let k=c;while(k!==s){k=from[k];p.push(k)}return p.reverse()}const i=c%GX;for(const e of[i?c-1:-1,i<GX-1?c+1:-1,c-GX,c+GX,i?c-GX-1:-1,i<GX-1?c-GX+1:-1,i?c+GX-1:-1,i<GX-1?c+GX+1:-1])if(e>=0&&e<from.length&&from[e]<0&&wade[e]){from[e]=c;q.push(e)}}return null}
+function swim(a,dt,t){const g=gh(a.x,a.z),fl=WS+lvl-a.h*.74,base=Math.max(g,fl+.010*Math.sin(t*2.3+a.id));a.vy+=((base-a.y)*70-a.vy*7)*dt;a.y+=a.vy*dt;if(a.y<g){a.y=g;a.vy=0}a.th=damp(a.th,0,5,dt);a.leg=damp(a.leg,0,5,dt);a.wetT-=dt;a.pathT-=dt;
+ if(a.wetT<0){let want=0;if(!a.path||a.pathT<0&&a.stuck>1.5){a.path=ashore(a);a.pi=0;a.pathT=3;a.stuck=0;if(!a.path){a.x=damp(a.x,a.to.x,.5,dt)}}
+  if(a.path){while(a.pi<a.path.length-1&&Math.hypot(cx(a.path[a.pi])-a.x,cz(a.path[a.pi])-a.z)<.11)a.pi++;const c=a.path[a.pi],X=cx(c),Zc=cz(c),off=turn(a,Math.atan2(X-a.x,Zc-a.z),1.7,dt);want=WALKV*(g>fl-.02?.75:.8)*clamp(1.2-off,.1,1);if(a.pi>=a.path.length-1&&Math.hypot(X-a.x,Zc-a.z)<.07&&inside(a.x,a.z)){a.state="look";a.t=rnd(1.5,3);a.path=null;a.vy=0;a.swims=(a.swims||0)+1;puff(a.x,a.y,a.z,2,.05);return}}
+  a.sp=damp(a.sp,want,3,dt);const nx=a.x+Math.sin(a.yaw)*a.sp*dt,nz=a.z+Math.cos(a.yaw)*a.sp*dt,ok=(x,z)=>{const c=cell(x,z);return c>=0&&(wade[c]||!wade[cell(a.x,a.z)])};if(ok(nx,nz)){a.x=nx;a.z=nz}else if(ok(nx,a.z)){a.x=nx;a.stuck+=dt}else if(ok(a.x,nz)){a.z=nz;a.stuck+=dt}else a.stuck+=dt}
+ a.sipT=(a.sipT||0)-dt;if(a.sipT<0&&g<WS-.03){a.sipT=rnd(.35,.6);sip(a.x+Math.sin(a.yaw)*a.len*.2,a.z+Math.cos(a.yaw)*a.len*.2,1.5);feel(a,a.x,a.z,3)}
+ const walkOn=a.wading=g>fl-.02;a.pitch=damp(a.pitch,walkOn?-Math.atan2(gh(a.x+Math.sin(a.yaw)*.12,a.z+Math.cos(a.yaw)*.12)-gh(a.x-Math.sin(a.yaw)*.12,a.z-Math.cos(a.yaw)*.12),.24):-.20,3,dt);a.roll=damp(a.roll,walkOn?0:.05*Math.sin(t*1.9+a.id),3,dt);play(a,walkOn?"walk":"run",walkOn?clamp(a.sp/WALKV/a.k,.35,1.7):.62+.5*clamp(a.sp/WALKV,0,1),dt)}
+// the very tip of the snout, fixed to the head bone
+const MUZ=(()=>{const v=new T.Vector3,b=new T.Vector3(0,0,-99);for(const[g]of geos){const p=g.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.z>b.z)b.copy(v)}}b.x=0;return b.applyMatrix4(new T.Matrix4().fromArray(ibm,J.findIndex(i=>G.nodes[i].name==="HD00")*16))})(),mz=new T.Vector3;
+/** steps up until its mouth is exactly at the edge of the water; true when it can drink */
+function atEdge(a,dt){a.by.HD00.localToWorld(mz.copy(a.muz||MUZ));const s=Math.sin(a.yaw),c=Math.cos(a.yaw),d=WS+lvl-gh(mz.x,mz.z),st=d<.008?.09:d>.05?-.07:0;a.lipT=(a.lipT||0)+dt;if(st){const X=a.x+s*st*dt*1.5,Zc=a.z+c*st*dt*1.5;if(st<0?inside(X,Zc):gh(X+s*a.len*.2,Zc+c*a.len*.2)>WS-.11&&X>-2.3&&X<2.3&&Zc<-.2&&Zc>-2.8&&!crowd(a,X,Zc)){a.x=X;a.z=Zc}}a.lip=d;a.lipY=mz.y-WS-lvl;if(d<0&&a.lipT>5.5){if(a.bank)a.bank.bad=1;a.t=-1;a.drank=0}if(a.lipT>.5)a.dip=clamp((a.dip||0)+clamp(a.lipY*9,-.9,.9)*dt,-.2,1.1);return d>.004&&a.lipY<.03}
+const pw=new T.Quaternion,qi=new T.Quaternion;function twist(b,ax,an){b.parent.getWorldQuaternion(pw);qi.copy(pw).invert();qa.setFromAxisAngle(ax,an);b.quaternion.premultiply(pw).premultiply(qa).premultiply(qi);b.updateMatrixWorld(true)}
+const Z=new T.Vector3(0,0,1),Xa=new T.Vector3;
+const LEGS=[["FFL",0,.30,.0],["FFR",Math.PI,.30,.0],["BFL",Math.PI*1.15,.34,.30],["BFR",Math.PI*.15,.34,.30]],pL=new T.Vector3,pQ=new T.Quaternion;
+function paddle(a,dt){const afloat=a.state==="swim"&&!a.wading;a.pd=damp(a.pd||0,afloat?1:0,5,dt);if(a.pd<.01)return;a.pph=(a.pph||0)+dt*(4.6+3*clamp(a.sp/WALKV,0,1));a.kq=[];pL.set(1,0,0).applyQuaternion(a.body.getWorldQuaternion(pQ));
+ for(const[n,o,amp,back]of LEGS){const f=a.by[n+"03"]||a.by[n+"02"],up=a.by[n+"01"],lo=a.by[n+"02"],s=Math.sin(a.pph+o),c=Math.cos(a.pph+o);for(const b of new Set([up,lo,f]))a.kq.push([b,b.quaternion.clone()]);
+  twist(up,pL,a.pd*(back+amp*s));if(lo!==f)twist(lo,pL,a.pd*(.25+.25*c));twist(f,pL,a.pd*(1.0+.35*c))}}
+function pose(a,dt,t){a.sv+=(-a.sq*420-a.sv*22)*dt;a.sq=clamp(a.sq+a.sv*dt,-.12,.06);if(a.kq)for(let i=a.kq.length;i--;)a.kq[i][0].quaternion.copy(a.kq[i][1]);a.kq=null;a.mx.update(dt);if(a.state==="caught"&&a.rig)return poseRig(a,dt);const hold=a.state==="held"||a.state==="caught",up=hold||a.state==="fall",br=a.state==="sleep"?.012*Math.sin(t*1.5+a.id):0,S=SC*a.k;
+ a.hp=damp(a.hp,hold?HANG:0,hold?6:9,dt);a.root.position.set(a.x,a.y,a.z);a.root.quaternion.setFromAxisAngle(Z,a.th);a.body.rotation.set(a.pitch-a.hp,a.yaw,a.roll,"YXZ");a.body.scale.set(S*(1-a.sq*.4),S*(1+a.sq+br),S*(1-a.sq*.4));
+ // tip over around the middle of the body, not around the feet
+ qb.setFromEuler(eu.set(a.pitch,a.yaw,a.roll,"YXZ"));a.body.position.copy(CM).multiplyScalar(S).applyQuaternion(qb).sub(cw.copy(CM).multiplyScalar(S).applyQuaternion(a.body.quaternion));a.root.updateMatrixWorld(true);paddle(a,dt);
+ a.hang=damp(a.hang||0,up?1:0,8,dt);if(a.hang>.02){Xa.set(Math.cos(a.yaw),0,-Math.sin(a.yaw));const k=a.hang;[["FFL01",0],["FFR01",2.4],["BFL01",3.4],["BFR01",.9]].forEach(([n,p])=>{twist(a.by[n],Z,a.leg*.55*k);twist(a.by[n],Xa,(.10*Math.sin(t*3.1+p)+a.hp*.3)*k)});const hd=a.hp*1.62*k;twist(a.by.NK01,Xa,hd*.55);twist(a.by.HD00,Xa,hd*.45);twist(a.by.NK01,Z,-a.leg*.3*k);twist(a.by.TL01,Z,a.leg*.35*k)}
+ if(a.state!=="drink"&&a.dip)a.dip=Math.abs(a.dip)<.01?0:damp(a.dip,0,3,dt);if(a.dip){Xa.set(Math.cos(a.yaw),0,-Math.sin(a.yaw));twist(a.by.NK01,Xa,a.dip*.75);twist(a.by.HD00,Xa,a.dip*.25)}
+ if(hold){a.by.NK01.getWorldPosition(cw);a.root.position.x+=a.x-cw.x;a.root.position.y+=a.y-cw.y;a.root.position.z+=a.z-cw.z;a.root.updateMatrixWorld(true)}
+ a.c.copy(CM).applyMatrix4(a.body.matrixWorld);a.ax.set(0,0,1).transformDirection(a.body.matrixWorld);
+ if(!up&&a.state!=="swim")for(const f of a.feet){f.b.getWorldPosition(va);const v=Math.hypot(va.x-f.x,va.z-f.z)/Math.max(dt,.001);f.x=va.x;f.z=va.z;if(v<.05+a.sp*.35&&Math.hypot(va.x-f.sx,va.z-f.sz)>.05*a.k){f.sx=va.x;f.sz=va.z;if(!PAL||gh(va.x,va.z)<WL+.42)stamp(va.x,va.z,.015*a.k,PAL?.35:.42);if(a.sp>WALKV*1.5)puff(va.x,a.y,va.z,PAL?1:3,.09)}}}
+
+// ---- time of day: the clock of this computer decides how high the sun stands
+const DAY={bg:bgT,light:{sun:sun.color.getHex(),sunI:sun.intensity,sky:hemi.color.getHex(),ground:hemi.groundColor.getHex(),hemiI:hemi.intensity,shadow:.5,animal:HOME.animal,caustic:.2}},MOM={day:DAY};
+if(window.TIMES&&TIMES[KIND])for(const k in TIMES[KIND]){const q=TIMES[KIND][k],x=tex(await loadImg(q.bg));x.generateMipmaps=false;x.minFilter=T.LinearFilter;MOM[k]={bg:x,light:q.light}}
+const WHEN=["real","sunrise","day","sunset","night"],WNAME={real:"Real time",sunrise:"Sunrise",day:"Day",sunset:"Sunset",night:"Night"};let when=Q.get("time")||(TEST?"day":"real"),lightNow=1;if(!WNAME[when])when="real";
+// height of the sun in degrees and whether it is rising (for the place you picked, else 52 N, 5 E; good to about a degree)
+function sunAt(d){const PL=window.Weather&&Weather.place,n=(d-new Date(d.getFullYear(),0,0))/864e5,dec=-.4093*Math.cos(2*Math.PI*(n+10)/365.24),b=2*Math.PI*(n-81)/364,eq=9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b),h=((d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/3600+(PL?PL.lon:5)/15+eq/60-12)*15+900)%360-180,la=(PL?PL.lat:52)/57.296;return[Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(h*Math.PI/180))*57.296,h<0]}
+function moment(d=new Date){if(when!=="real")return[when,when,0];const[e,up]=sunAt(d),g=up?"sunrise":"sunset",f=(a,b)=>{const u=clamp((e-a)/(b-a),0,1);return u*u*(3-2*u)};return e<1?["night",g,f(-7,1)]:[g,"day",f(3,10)]}
+const ca=new T.Color,cb=new T.Color;let todT=0,cur=null,nightNow=false;
+function timeOfDay(dt,force){todT-=dt;if(todT>0&&!force)return;todT=1;nightNow=when==="real"?sunAt(new Date)[0]<0:when==="night"||when==="sunset";let[a,b,m]=moment();if(!MOM[a])a="day";if(!MOM[b])b="day";const A=MOM[a],B=MOM[b],L=k=>mix(A.light[k],B.light[k],m),U=bgM.uniforms;cur=[a,b,m];U.c.value=A.bg;U.c2.value=B.bg;U.m.value=m;U.ca.value=L("caustic");for(const b of beasts){if(!b.tone){b.tone=new Map;b.g.traverse(o=>{if(o.isMesh)for(const q of[].concat(o.material))b.tone.set(q,q.color.clone())})}const k=L("animal")/MOM.day.light.animal;for(const[q,c]of b.tone)q.color.copy(c).multiplyScalar(k)}
+ sun.color.copy(ca.setHex(A.light.sun)).lerp(cb.setHex(B.light.sun),m);sun.intensity=L("sunI")*(1-.28*gloom);hemi.color.copy(ca.setHex(A.light.sky)).lerp(cb.setHex(B.light.sky),m);hemi.groundColor.copy(ca.setHex(A.light.ground)).lerp(cb.setHex(B.light.ground),m);hemi.intensity=L("hemiI");shm.opacity=L("shadow");for(const q of mats)q.color.setScalar(L("animal"));lightNow=clamp(L("sunI")/DAY.light.sunI,0,1)}
+$("when").textContent=WNAME[when];if(!window.TIMES||!TIMES[KIND])$("when").style.display="none";$("when").onclick=()=>{when=WHEN[(WHEN.indexOf(when)+1)%WHEN.length];$("when").textContent=WNAME[when];timeOfDay(0,true)};timeOfDay(0,true);if(window.Weather&&!TEST)Weather.start(()=>timeOfDay(0,true));
+
+// ---- small creatures: fish (paludarium), turtle, spider, dragonflies, lights of the night
+const danger=()=>{const l=[];for(const b of beasts)l.push(...b.threats());for(const a of animals)if(a.state==="swim"||a.state==="fall")l.push({x:a.x,y:a.y,z:a.z,r:.35});else if(!PAL)l.push({x:a.x,y:a.y,z:a.z,r:.16+a.sp*.4});for(const f of frights)if(f.t>.5)l.push({x:f.x,z:f.z,r:f.r*.6});return l};
+const crit=await Critters.make(T,{scene,gh,WL:WL||0,solid:D.solid,inside,pool:D.pool,depthUrl:D.z,threats:danger,bones:scraps,fish:12,crabs:0,bright:HOME.animal});
+const small=window.SMALL?await SmallLife.make(T,{scene,gh,WL,WS,level:()=>lvl,PAL,inside,wet:crit.wet,near:crit.near,spots:crit.spots,ashore,busy:(x,z)=>{let m=9;for(const b of animals){if(loose(b))continue;const u=Math.sin(b.yaw),w=Math.cos(b.yaw),Q=SC*b.k;for(const[q,e]of BODY)m=Math.min(m,Math.hypot(x-b.x-u*q*Q,z-b.z-w*q*Q)-e*Q)}return m},route:(x,z,X,Z)=>route({x,z,k:.3},X,Z),cx,cz,free,cell,pool:D.pool,plants,bones:scraps,threats:danger,dark:()=>clamp(1-lightNow/.6,0,1),day:()=>lightNow,rain:()=>rain,sip,splash}):null;if(small)shell.a=small.list.find(a=>a.kind==="turtle")||null;
+function littleStep(dt){crit.step(dt,time);if(small){small.step(dt,time);const L=small.lights,g=bgM.uniforms.gl.value;for(let i=0;i<8;i++)g[i].set(L[i*4],L[i*4+1],L[i*4+2],L[i*4+3])}}
+// ---- the main creature: Plesioth or Daimyo Hermitaur, with the same brain in its hunting form
+const api={depthUrl:D.z,scene,gh,WL,WS,pool:D.pool,walk,cell,cx,cz,clear,GX,GY,solid:D.solid,cover:D.cover,inside,minds:window.FlyBrain||null,
+ prey:()=>animals.filter(a=>a.state!=="held"&&a.state!=="fall"&&a.state!=="caught"),fish:()=>small?crit.list.concat(small.list):crit.list,removeFish:id=>crit.remove(id),flies:()=>!small?[]:small.on>.35?small.night:small.darts.filter(a=>!a.sit&&!a.perch),
+ seize,drag,lay,sink,gone,peel,chomp,kill,alongP,splash,puff,stamp,sip,bleed,stain,smear,time:()=>time,light:()=>lightNow,night:()=>nightNow,rain:()=>rain,snow:()=>snow,snowU:SNU,level:()=>lvl,beasts};
+if(!Q.has("nobeast")){api.bright=Q.has("bright")?+Q.get("bright"):undefined;beasts.push(await HOME.make(T,api));soilable(beasts[0]);if(HOME.mate)beasts.push(await HOME.mate(T,api));timeOfDay(0,true)}
+// what moves in the scenery itself: waterfall, lava, mist, snow (fx_<tank>.js)
+const fx=HOME.fx?await HOME.fx(T,{...api,R,D,bgM,cam,HOME,animals,beasts,cur:()=>cur,PAL}):null;
+const snC=new T.Color,snD=sun.position.clone().sub(sun.target.position).normalize().y,snL=(s,i,h,j)=>["r","g","b"].map(k=>(s[k]*i*snD+h[k]*j)/Math.PI),snM=q=>q[0]*.3+q[1]*.6+q[2]*.1,snDay=snM(snL(new T.Color(DAY.light.sun),DAY.light.sunI,new T.Color(DAY.light.sky),DAY.light.hemiI));function snowWhite(){const q=snL(sun.color,sun.intensity,hemi.color,hemi.intensity),m=snM(q)||1,f=i=>1/mix(1,q[i]/m,.85),k=.80/snDay;return snC.setRGB(.93*k*f(0),.97*k*f(1),1.06*k*f(2))}if(HOME.snow&&window.Snow){const s=Snow.make(T,{scene,GX,GY,gh0,gh,cell,cx,cz,WS,WX,poolZ:D.pool?D.pool[3]:3,roof,zImage:zT.image,stain:stT,animals,beasts,wade,shore,chart,wander,sip,walkV:WALKV,snow:()=>snow,lvl:()=>lvl,light:()=>lightNow,freezing:()=>forced!=null?fsnow:!!window.Weather&&Weather.freezing(),cover:SNU,colour:snowWhite,kind:KIND,test:TEST});SN=s;api.thump=(x,z)=>SN.thump(x,z)}
+// ---- how it is doing: read straight from its brain and lungs; a full bar is good
+let lifeT=0;function lifeStep(dt){if(beasts[0])vital(beasts[0],dt);if(born>0){born-=dt;soilU.uN.value=clamp(born/3,0,1)}lifeT-=dt;if(lifeT>0)return;lifeT=.3;const B=beasts[0];$("life").hidden=!B;if(!B)return;$("who").textContent=HOME.beast+(B.corpse?" (died)":B.mind.asleep?" (asleep)":"");const m=B.mind,o=B.o2??1;for(const[n,v]of[["health",B.health??1],["food",m.energy],["water",m.water],["rest",1-m.tired],["air",o]]){const e=$("l_"+n);e.style.setProperty("--v",clamp(v,0,1).toFixed(3));e.lastElementChild.textContent=Math.round(clamp(v,0,1)*100)+"%"}$("l_air").hidden=!(B.wet||o<.995)}
+// ---- hand
+const ray=new T.Raycaster,m2=new T.Vector2;function where(e){const r=cv.getBoundingClientRect();return[((e.clientX-r.left)/r.width)*2-1,1-((e.clientY-r.top)/r.height)*2]}
+function aim(nx,ny,z){const d=7.6-z;return[nx*2.5*d/7.6,2+ny*2*d/7.6]}
+// mouse height is depth: low is close to the glass, high is at the back
+const NEAR=PAL?.12:-.35,FAR=PAL?.8:.65;function setPtr(nx,ny){const want=mix(-.25,-2.75,clamp((ny-NEAR)/(FAR-NEAR),0,1));let p=aim(nx,ny,want);const q=dropSpot(p[0],want);p=aim(nx,ny,q.z);ptr.x=p[0];ptr.y=p[1];ptr.z=want;ptr.nx=nx;ptr.ny=ny}
+function down(nx,ny){let hit=null,hd=.055;for(const a of animals){if(a.state==="caught")continue;va.copy(a.c).project(cam);const d=Math.hypot(va.x-nx,(va.y-ny)*.8);if(d<hd){hd=d;hit=a}}setPtr(nx,ny);
+ if(!hit){if(animals.length>=FULL)return say("Five is a full tank");const s=dropSpot(ptr.x,ptr.z);hit=make(s.x,clamp(ptr.y,Math.max(gh(s.x,s.z),deep(cell(s.x,s.z))?WS:-9)+.4,3.7),s.z,rnd(.48,.64));hit.big=rnd(.8,1);hit.heldT=0}else{hit.big=0;hit.by.NK01.getWorldPosition(va);hit.x=va.x;hit.y=va.y;hit.z=va.z}letGo(hit);hit.push=0;hit.state="held";hit.path=null;hit.vx=hit.vy=hit.om=hit.lo=0;held=hit;hit.x=ptr.x;carry(hit,.001);hit.vx=hit.om=0;pose(hit,.001,time);cv.classList.add("hold");tip.style.opacity=0}
+function up(){if(!held)return;if(held.big){if(held.heldT>PRESS)grow(held,held.big);held.big=0}held.state="fall";held.vy=0;held.x=held.root.position.x;held.y=held.root.position.y;held.z=held.root.position.z;held.to=dropSpot(ptr.x,ptr.z,held);held=null;cv.classList.remove("hold")}
+// The release can get lost, for instance when a screenshot tool takes over the mouse. Then the animal waits where it is, and drops as soon as the mouse is back.
+let grip=false,lost=false,lostT=0;const drop=()=>{grip=lost=false;clearTimeout(lostT);up()},lose=()=>{if(grip&&!lost){lost=true;lostT=setTimeout(drop,30000)}};
+cv.addEventListener("pointerdown",e=>{if(held){drop();return}if(e.button)return;try{cv.setPointerCapture(e.pointerId)}catch{}grip=true;lost=false;down(...where(e));if(!held)grip=false});
+addEventListener("pointermove",e=>{if(!grip)return;if(lost||!(e.buttons&1))drop();else setPtr(...where(e))});
+for(const k of["pointerup","pointercancel","mouseup","click"])addEventListener(k,()=>{if(grip)drop()});
+addEventListener("blur",lose);cv.addEventListener("lostpointercapture",lose);document.addEventListener("visibilitychange",()=>{if(document.hidden)lose()});
+let uiT=0,tipT=0;addEventListener("pointermove",()=>{$("ui").classList.add("on");clearTimeout(uiT);uiT=setTimeout(function f(){if($("place").hidden)$("ui").classList.remove("on");else uiT=setTimeout(f,2500)},2500)});
+const say=m=>{tip.textContent=m;tip.style.opacity=1;clearTimeout(tipT);tipT=setTimeout(()=>tip.style.opacity=0,6000)};
+
+const PLAN=PAL?[.45,.8,.3]:[-.4,.3,.75];let time=0;function step(dt){time+=dt;for(const a of[...animals]){if(a.state==="held")carry(a,dt);else if(a.state==="fall")fall(a,dt);else if(a.state==="swim")swim(a,dt,time);else if(a.state!=="caught")think(a,dt);pose(a,dt,time)}for(const b of beasts)b.step(dt,time);ringStep(dt);rainStep(dt);littleStep(dt);plantStep(dt,time);leafStep(dt,time);water(dt,time);sandStep(dt);if(SN)SN.step(dt);dustStep(dt);bloodStep(dt);bgM.uniforms.t.value=time;timeOfDay(dt);lifeStep(dt);if(fx)fx.step(dt,time)}
+const draw=()=>R.render(scene,cam);
+say(`Click for a small ${HOME.food}, keep pressing for a large one. Let go to drop it.`);
+setGore(gore);window.__tank={fx,SN,gh0,peel,get corpse(){return corpse},get night(){return nightNow},cellAt:c=>[cx(c),cz(c)],reach:()=>[SC,REACH,SIZE,HGT],scene,bleed,setGore,get gore(){return gore},soil:SOIL,smear,rest:rest_,kill,stains,blobs:bq_,crit,small,rnd,wade,deep,cell,rings,set rain(v){forced=v;fsnow=false},set snow(v){forced=v;fsnow=true},get snow(){return snow},set icy(v){icy=v},get cover(){return SNU.value},set cover(v){SNU.value=v},get rain(){return rain},get lvl(){return lvl},set lvl(v){lvl=v},CAP,shore,beasts,seize,hold,gone,cam,moment,sunAt,get cur(){return cur},get light(){return lightNow},HANG,leaves,hit,dropSpot,ptr,step,draw,animals,plants,down,up,setPtr,scare,inside,gh,wh,sand,splash,WL,free,make,get time(){return time},info:R.info};
+if(TEST){window.__ready=true;return}
+if(Q.has("demo")){let t=0,mine=true;cv.addEventListener("pointerdown",()=>mine=false,true);const id=setInterval(()=>{if(!mine||t>=PLAN.length*7){clearInterval(id);if(mine)up();return}const k=t/7|0,u=t%7,x=PLAN[k];if(u<.05)down(x,.75);else if(u<4)setPtr(x+.28*Math.sin(u*1.9),.75);else if(u<4.05)up();t=Math.round((t+.05)*100)/100},50)}   // shows carrying and dropping by itself until you click
+let last=performance.now();const loop=n=>{requestAnimationFrame(loop);const dt=(n-last)/1000;if(dt<1/36)return;last=n;step(Math.min(dt,.06));draw()};requestAnimationFrame(loop);
+}
+</script></body></html>

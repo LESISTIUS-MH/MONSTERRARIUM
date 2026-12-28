@@ -1,0 +1,7 @@
+/* The misty peaks: the waterfall into the upper basin, the stream that runs from there over the ground into the pool, mist between the pillars. No petals: no game has a pink blossom tree they could fall from. */
+window.FX_peaks=(T,api)=>Nature(T,api,{water:[.84,.94,.95],pace:.7,
+ ...(window.BED&&BED.peaks?{falls:BED.peaks.falls.map(p=>({p,dir:[1,0]})),stream:{bed:BED.peaks,run:.11}}:{pace:.45,falls:[
+ {fall:1,dir:[1,0],p:[[-1.10,3.96,-2.96,0.045],[-1.10,3.8,-2.86,0.065],[-1.10,3.5,-2.765,0.09],[-1.10,3.1,-2.74,0.11],[-1.10,2.7,-2.63,0.13],[-1.10,2.1,-2.61,0.16],[-1.10,1.7,-2.53,0.18],[-1.10,1.4,-2.48,0.2]]},
+ {fall:.7,dir:[.86,.5],p:[[-.86,1.41,-2.12,.12],[-.80,1.40,-2.03,.13],[-.76,1.24,-1.97,.14],[-.74,1.05,-1.94,.15]]},
+ {fall:.6,dir:[.95,-.3],p:[[-.66,1.05,-1.60,.12],[-.69,1.03,-1.50,.13],[-.72,.88,-1.38,.15],[-.75,.71,-1.22,.18]]}]}),
+ mist:[{x:0,y:2.3,z:-2.7,dx:2.2,dy:.55,dz:.12,n:12,r:1.3,a:.32,v:.022},{x:.2,y:2.0,z:-2.25,dx:2.1,dy:.22,dz:.08,n:9,r:1.15,a:.17,v:.018},{x:-1.55,y:1.5,z:-2.42,dx:.16,dy:.07,dz:.05,n:6,r:.50,a:.32,v:.01,up:.02},{x:-.57,y:1.48,z:-2.42,dx:.10,dy:.05,dz:.04,n:3,r:.36,a:.24,v:.01,up:.02},{x:-.8,y:.82,z:-1,dx:1.1,dy:.05,dz:.6,n:4,r:.6,a:.07,v:.012}]});

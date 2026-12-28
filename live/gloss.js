@@ -1,0 +1,14 @@
+/* Skin of the monsters from Monster Hunter XX: the game keeps in the body picture where the skin shines (B.spec). Wet skin shines more. env: Mizutsune's own reflection picture. */
+window.Gloss = async (T, { B, mats, api, d, dull = .74, shine = .34, sheen = .5 }) => {
+  const pic = u => new Promise((ok, no) => { const i = new Image; i.onload = () => ok(i); i.onerror = no; i.src = u; }), tex = async (u, srgb) => { const t = new T.Texture(await pic(u)); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true; return t; };
+  const u = { uSpec: { value: await tex(B.spec) }, uEnv: { value: B.env ? await tex(B.env, true) : null }, uDay: { value: 1 }, uSoak: { value: 0 } };
+  for (const m of mats) { if (!["body", "lid", "crest", "fin"].includes(m.name)) continue; const was = m.onBeforeCompile, mask = m.name === "fin" ? "vec4(.45)" : "texture2D(uSpec,vMapUv)";   // the picture of the fins has its edge there, not its shine
+    m.userData.key = "gloss" + m.name; m.customProgramCacheKey = () => m.userData.key;
+    m.onBeforeCompile = function (h, r) { was.call(m, h, r); Object.assign(h.uniforms, u);
+      h.fragmentShader = h.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uSpec,uEnv;uniform float uDay,uSoak;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb*=(1.-.13*uSoak);")
+        .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\nfloat gM=${mask}.r;roughnessFactor=mix(${dull.toFixed(3)},${shine.toFixed(3)},gM)*(1.-.42*uSoak);`)
+        .replace("#include <emissivemap_fragment>", B.env && m.name === "fin" ? "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*(.05+.75*uDay);" /* light that comes through the hair: in the shade it is dark purple, not black */ : /* the game's own list of materials gives the fur no reflection picture; with it the dark fur turned purple */ `#include <emissivemap_fragment>\n{vec3 gV=normalize(vViewPosition),gR=reflect(-gV,normal);float gF=.03+${B.env ? ".25" : ".6"}*pow(1.-clamp(dot(normal,gV),0.,1.),4.);vec3 gE=${B.env ? "texture2D(uEnv,normal.xy*vec2(.48,-.48)+.5).rgb*1.5" : "vec3(.92,.96,1.)*(.8*smoothstep(.35,.85,gR.y)+.2*smoothstep(.1,.8,gR.z))"};totalEmissiveRadiance+=gE*(gF+${B.env ? ".10" : "0."}*gM)*(.25+gM)*(1.+.95*uSoak)*uDay*${sheen.toFixed(3)};}`); };
+    m.needsUpdate = true; }
+  return { u, step(dt) { u.uDay.value = .12 + .88 * (api.light ? api.light() : 1); const rn = api.rain ? api.rain() : 0; if (d.depth > .08) u.uSoak.value = Math.min(1, u.uSoak.value + dt * .9); else if (rn > .03) { const tgt = Math.min(1, .35 + rn * .68); u.uSoak.value += (tgt - u.uSoak.value) * (1 - Math.exp(-dt * (.05 + rn * .14))); } else u.uSoak.value = Math.max(0, u.uSoak.value - dt / 55); d.wetness = u.uSoak.value; } };   // soaks in water or rain, then dries slowly
+};

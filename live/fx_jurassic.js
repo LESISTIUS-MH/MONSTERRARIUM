@@ -1,0 +1,3 @@
+/* The fossil jungle: warm haze between the trunks, spores in the light, slow bubbles in the muddy pool. */
+window.FX_jurassic=(T,api)=>Nature(T,api,{hue:[.92,.84,.66],mist:[{x:0,y:1.35,z:-2.5,dx:2.2,dy:.25,dz:.3,n:9,r:1.15,a:.13,v:.018},{x:1.3,y:.72,z:-.75,dx:.7,dy:.05,dz:.4,n:4,r:.55,a:.07,v:.01,up:.006}],
+ drift:{n:70,dust:1,from:[[0,1.5,-1.6,1.9]],size:.011,col:[[1,.86,.52],[1,.94,.74]],fall:.004,sway:.02,alpha:.7},bubbles:[.20,.135,.07]});

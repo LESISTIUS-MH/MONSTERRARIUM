@@ -1,0 +1,2 @@
+/* The sea of the deserted island: waves that run up the sand, a little haze over the lagoon. */
+window.FX_island=(T,api)=>Nature(T,api,{waves:{x0:-2.5,x1:1.2,z0:-2.1,high:.032},drift:{n:26,dust:1,from:[[0,1.8,-1.4,1.8]],size:.008,col:[[1,.96,.84]],fall:.002,sway:.01,alpha:.35}});

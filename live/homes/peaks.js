@@ -1,0 +1,3 @@
+HOMES.peaks={button:"Misty peaks",beast:"Mizutsune",files:["data_bullfango.js","data_mizutsune.js","prowler.js","gloss.js","who_mizutsune.js","nature.js","falls.js","bed_peaks.js","stream.js","fx_peaks.js"],make:(T,a)=>Prowler.make(T,a,"mizutsune"),fx:(T,a)=>FX_peaks(T,a),food:"Aptonoth or Bullfango",size:.55,
+ ambient:{fish:["trout","trout","trout","goldfish","goldfish","goldenfish"],ground:["frog","frog","salamander","snail"],dragonfly:2,air:["songbird","songbird","blue_bird","butterfly","butterfly"],fireflies:9},
+ sun:[0xf5f8ff,3,[-2.6,8.4,.4],[.1,.8,-1.5]],hemi:[0xdfeaf0,0x5c6650,1.65],shade:0x10181a,dust:0x6a6250,animal:1.7,plant:1.9,soil:[{c:[0,2.6,5.4],s:[1,1.1,1.5]}]};

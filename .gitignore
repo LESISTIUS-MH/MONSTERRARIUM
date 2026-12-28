@@ -1,0 +1,13 @@
+# Non-runtime donor archives, raw build caches, and browser profiles (keeps the repo 100% self-contained & runnable!)
+mho/
+catalogue/
+profile/
+profile-live/
+old/
+*.log
+*.tmp
+
+# Keep only the lightweight launcher scripts in build/ needed by Start-Aquarium.ps1
+build/*
+!build/live_show.ps1
+!build/tank_window.ps1
