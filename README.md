@@ -1,4 +1,10 @@
-# MONSTERRARIUM
+<p align="center">
+  <img src="docs/banner.png" alt="Monsterrarium — Interaction, Observation, and Ecology" width="100%" />
+</p>
+
+# Monsterrarium
+
+> **Interaction, Observation, and Ecology**
 
 A standalone real-time 3D **Monster Hunter vivarium & desktop aquarium** built with Three.js (WebGL2), real 3D fluid & rigid-body physics, and authentic Monster Hunter models, rigs, animations, and ecology.
 
@@ -50,6 +56,10 @@ Open `live/index.html` directly in Chrome (or append `?scene=jurassic`, `?scene=
 ## What's Inside
 
 ### 9 Biomes & 8 Main Monsters
+
+<p align="center">
+  <img src="docs/biomes.png" alt="Monsterrarium — 9 Live 3D Biomes" width="100%" />
+</p>
 1. **Paludarium** — *Plesioth* (deep underwater 4D navigation, beach ambush & drag-back, surfacing breath splashes)
 2. **Deserted Island** — *Lagiacrus* (amphibious land↔sea transitions, ebb-and-flow beach waves, predatory dives)
 3. **Misty Peaks** — *Mizutsune* (directional flowing river, agile glide-chases & bank dives)
