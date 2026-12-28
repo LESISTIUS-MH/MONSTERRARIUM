@@ -9,6 +9,8 @@ canvas.hold{cursor:grabbing}
 #stage{position:absolute;left:50%;top:50%;width:1280px;height:1024px;transform:translate(-50%,-50%);pointer-events:none}#ui,#place{pointer-events:auto}
 #ui{position:absolute;right:20px;top:20px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;opacity:0;transition:opacity .4s}
 #ui.on{opacity:1}
+#ui button[aria-pressed=true]{background:rgba(92,84,68,.95);outline:1.5px solid rgba(243,239,230,.85)}
+body.ui-locked #ui,body.ui-locked .life,body.ui-locked #place,body.ui-locked #menu,body.ui-locked #pick,body.ui-locked #foods,body.ui-locked #zoo{opacity:0!important;pointer-events:none!important}
 button{font:inherit;color:inherit;background:rgba(28,25,20,.72);border:0;border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer}
 button:hover{background:rgba(60,54,44,.9)}button:focus-visible{outline:2px solid #f3efe6;outline-offset:2px}
 #tip{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(28,25,20,.72);padding:10px 16px;border-radius:8px;transition:opacity .8s;pointer-events:none}
@@ -30,7 +32,7 @@ button:hover{background:rgba(60,54,44,.9)}button:focus-visible{outline:2px solid
 #zoo img{display:block;width:56px;height:44px;object-fit:cover;border-radius:6px;background:#84979c}#zoo strong{display:block;font-weight:600;line-height:1.25}#zoo small{font-size:13px;color:#d3ccbd}#zoo li button{padding:0;width:44px;height:44px;display:grid;place-items:center;background:none}#zoo li button:hover{background:rgba(200,72,60,.9)}#zoo svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #mark{position:absolute;width:90px;height:90px;margin:-45px 0 0 -45px;border:3px solid #f3efe6;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.5);pointer-events:none}#mark[hidden]{display:none}
 </style></head><body>
-<main id="stage"><div id="ui"><button id="where">Set location</button><button id="sky">Live weather</button><button id="when">Real time</button><button id="gore">Gore: off</button><button id="feed" aria-haspopup="dialog" aria-expanded="false">Food</button><button id="hunt" aria-haspopup="dialog" aria-expanded="false" hidden>Monsters</button><button id="who_in" aria-expanded="false" hidden>In the tank</button><button id="swap" aria-haspopup="dialog" aria-expanded="false">Tanks</button><button id="mini">Minimise</button><button id="full">Maximise</button><button id="close">Close</button></div><div id="tip" role="status">Loading the tank</div>
+<main id="stage"><div id="ui"><button id="where">Set location</button><button id="sky">Live weather</button><button id="when">Real time</button><button id="gore">Gore: off</button><button id="zen" aria-pressed="false" title="Peaceful Live Wallpaper mode: disables vitals, dying and hunting">Wallpaper: off</button><button id="lockui" title="Lock UI hidden until you double-click anywhere">Hide UI</button><button id="feed" aria-haspopup="dialog" aria-expanded="false">Food</button><button id="hunt" aria-haspopup="dialog" aria-expanded="false" hidden>Monsters</button><button id="who_in" aria-expanded="false" hidden>In the tank</button><button id="swap" aria-haspopup="dialog" aria-expanded="false">Tanks</button><button id="mini">Minimise</button><button id="full">Maximise</button><button id="close">Close</button></div><div id="tip" role="status">Loading the tank</div>
 <section id="life" class="life" aria-label="How the creature is doing"><b id="who"></b><div id="l_health" style="--c:#e0564f"><span>Health</span><i></i><span></span></div><div id="l_food" style="--c:#5fc45a"><span>Hunger</span><i></i><span></span></div><div id="l_water" style="--c:#4b9fe8"><span>Thirst</span><i></i><span></span></div><div id="l_rest" style="--c:#f0cb3c"><span>Energy</span><i></i><span></span></div><div id="l_air" style="--c:#bfeaf2" hidden><span>Oxygen</span><i></i><span></span></div></section>
 <section id="pick" role="dialog" aria-label="Choose a monster" hidden><h2>Choose a monster</h2><div></div><p role="status" hidden>There are two monsters in the tank, that is the most. Take one out first with the In the tank button.</p></section>
 <section id="zoo" aria-label="Monsters and food in the tank" hidden><h2></h2><ul></ul><h2></h2><ul></ul></section><div id="mark" hidden></div>
@@ -210,6 +212,18 @@ const stC=document.createElement("canvas");stC.width=1024;stC.height=614;const s
 const GO={value:0};let gore=(Q.get("gore")??localStorage.gore)==="1",BLD3D=null;
 function setGore(v){gore=!!v;GO.value=gore?1:0;$("gore").textContent=gore?"Gore: on":"Gore: off";$("gore").setAttribute("aria-pressed",gore);if(!gore){stains.length=0;stDirty=true;if(BLD3D)BLD3D.clear();bq_.forEach((q,i)=>{q.k=-1;bp[i*3+1]=-9;bd[i*4+1]=0});for(const z of SOIL)z.a=0;for(const b of beasts)if(b.so)for(const z of b.so.z)z.a=0}}
 $("gore").onclick=()=>{setGore(!gore);localStorage.gore=gore?"1":"0"};
+// Live Wallpaper v1 mode: disables vitals, death & aggressive hunting so the tank runs peacefully indefinitely
+let wallpaper=(Q.get("wallpaper")??localStorage.wallpaper)==="1",uiLocked=false,uiT=0,tipT=0;
+function setWallpaper(v,quiet=false){wallpaper=!!v;$("zen").textContent=wallpaper?"Wallpaper: on":"Wallpaper: off";$("zen").setAttribute("aria-pressed",wallpaper);
+ if(quiet){if(wallpaper)for(const e of document.querySelectorAll(".life"))e.hidden=true;return}
+ if(wallpaper){try{for(const B of beasts){const m=B.mind;if(m){m.energy=Math.max(m.energy,.88);m.water=Math.max(m.water,.88);m.tired=Math.min(m.tired,.22)}B.health=1;if(B.o2!==undefined)B.o2=1;if(B.cor&&B.revive){B.revive();B.g.visible=true;B.cor=null;B.born=0}if(B.forget)for(const a of animals)B.forget(a)}}catch{}for(const e of document.querySelectorAll(".life"))e.hidden=true;try{say("Wallpaper mode on — peaceful & immortal")}catch{}}
+ else{try{lifeT=0}catch{}try{say("Wallpaper mode off — full ecology active")}catch{}}}
+$("zen").onclick=()=>{setWallpaper(!wallpaper);localStorage.wallpaper=wallpaper?"1":"0"};setWallpaper(wallpaper,true);
+function setUiLocked(v){uiLocked=!!v;document.body.classList.toggle("ui-locked",uiLocked);clearTimeout(uiT);
+ if(uiLocked){$("ui").classList.remove("on");$("place").hidden=$("menu").hidden=$("foods").hidden=$("pick").hidden=$("zoo").hidden=true;if($("mark"))$("mark").hidden=true;tip.textContent="UI hidden — double-click anywhere to restore";tip.style.opacity=1;clearTimeout(tipT);tipT=setTimeout(()=>tip.style.opacity=0,2400)}
+ else{$("ui").classList.add("on");uiT=setTimeout(function f(){if(!uiLocked&&$("place").hidden)$("ui").classList.remove("on");else if(!uiLocked)uiT=setTimeout(f,2500)},2500);try{say("UI restored")}catch{}}}
+$("lockui").onclick=()=>setUiLocked(true);
+addEventListener("dblclick",e=>{if(!uiLocked)return;e.stopImmediatePropagation();e.preventDefault();setUiLocked(false)},true);
 /** a stain on dry ground; grow = seconds until it has its full size */
 function stain(x,z,r,al=.9,img=null,rot=rnd(0,6.28),grow=.12,sq=1,hem=0){
  if(!gore||soaked(x,z))return;
@@ -1065,6 +1079,7 @@ const scraps=()=>{const l=rest_.filter(b=>b.pts&&b.left>0);for(const{cor}of beas
 // ---- life and death of the main creature: without food or water its health runs out in eight hours, fed and watered it comes back in half an hour
 const STARVE=8*3600,LIFE="life_"+KIND;let saveT=0;   // B.cor = its body after death
 function vital(B,dt){const m=B.mind;if(!B.die)return;if(B.health===undefined){B.health=1;m.energy=m.water=.6;m.tired=.4}   // every start: health full, the other bars at 60%
+ if(wallpaper){B.health=1;m.energy=Math.max(m.energy,.88);m.water=Math.max(m.water,.88);m.tired=Math.min(m.tired,.22);if(B.o2!==undefined)B.o2=1;if(B.cor&&B.revive){B.revive();B.g.visible=true;B.cor=null;B.born=0}return}
  if(!B.cor){const bad=(m.energy<=0?1:0)+(m.water<=0?1:0);B.health=clamp(B.health+(bad?-dt*bad/STARVE:m.energy>.3&&m.water>.3?dt/1800:0)-((B.o2??1)<=0?dt/40:0),0,1);
   if(B.health<=0&&B.die())B.cor={t:0,left:1,n:0};return}
  const c=B.cor;c.t+=dt;if(!c.pts&&c.t>16){const x=B.pos.x,z=B.pos.z;c.pts=[];for(let i=0;i<60;i++){const f=rnd(-.42,.42)*B.len,X=x+B.ax.x*f+rnd(-.08,.08),Zc=z+B.ax.z*f+rnd(-.08,.08);c.pts.push([X,Math.max(gh(X,Zc)+.03,B.pos.y+rnd(-.05,.06)),Zc])}c.x=x;c.y=B.pos.y;c.z=z;c.wet=PAL||soaked(x,z)&&gh(x,z)<WS-.3;c.eat=f=>{c.left-=f/8}}
@@ -1365,7 +1380,7 @@ function littleStep(dt){crit.step(dt,time);if(small){small.step(dt,time);const L
 // ---- the main creature: Plesioth or Daimyo Hermitaur, with the same brain in its hunting form
 if(window.Obstacles3D)OBS3D=Obstacles3D.make({gh:stoneH,solid:D.solid,surfTop:SURF_TOP,GX,GY});
 const api={bed:window.BEDS&&BEDS[KIND],depthUrl:D.z,scene,gh,stoneH,WL,WS,pool:D.pool,walk,cell,cx,cz,clear,GX,GY,solid:D.solid,cover:D.cover,inside,minds:window.FlyBrain||null,obs:OBS3D,gripOf,gripRadius,
- wake:a=>{a.mind.asleep=false;a.mind.wakeHold=25;a.touch=1},prey:()=>animals.filter(a=>a.state!=="held"&&a.state!=="fall"&&a.state!=="caught"),fish:()=>small?crit.list.concat(small.list):crit.list,removeFish:id=>crit.remove(id),flies:()=>!small?[]:small.on>.35?small.night:small.darts.filter(a=>!a.sit&&!a.perch),
+ wake:a=>{a.mind.asleep=false;a.mind.wakeHold=25;a.touch=1},prey:()=>wallpaper?[]:animals.filter(a=>a.state!=="held"&&a.state!=="fall"&&a.state!=="caught"),fish:()=>(small?crit.list.concat(small.list):crit.list).filter(f=>!wallpaper||f.kind==="turtle"),removeFish:id=>crit.remove(id),flies:()=>wallpaper||!small?[]:small.on>.35?small.night:small.darts.filter(a=>!a.sit&&!a.perch),
  seize,alarm,drag,toss,lay,sink,gone,peel,chomp,kill,alongP,splash,
  splash3D:(x,z,spd,m,r)=>{if(TER3D)TER3D.washSplash(x,z,clamp(.25+r*2.4,.22,.75),clamp(spd/5,.35,1));if(W3D&&W3D.splash3D)W3D.splash3D(x,z,spd,m,r,lvl)},
  skim3D:(x,z,vx,vz,str=1,cnt=8)=>{if(TER3D&&str>.35)TER3D.washSplash(x,z,clamp(.14+str*.22,.14,.48),clamp(str*.6,.2,.85));if(W3D&&W3D.skim3D)W3D.skim3D(x,z,vx,vz,str,lvl,cnt);else sip(x,z,clamp(str*1.2,.4,2.4))},
@@ -1447,7 +1462,7 @@ const snC=new T.Color,snD=sun.position.clone().sub(sun.target.position).normaliz
 // ---- how it is doing: read straight from its brain and lungs; a full bar is good
 const BARS=[$("life")];if(HOME.menu){const c=$("life").cloneNode(true);c.id="life2";for(const e of c.querySelectorAll("[id]")){e.dataset.k=e.id;e.removeAttribute("id")}$("life").after(c);BARS.push(c);fit()}for(const e of $("life").querySelectorAll("[id]"))e.dataset.k=e.id;
 let lifeT=0;function lifeStep(dt){for(const B of beasts){if(!B.so)continue;vital(B,dt);if(B.born>0){B.born-=dt;const bProg=clamp(B.born/3,0,1);B.so.u.uN.value=bProg;B.g.traverse(o=>{if(o.isMesh)for(const q of[].concat(o.material))if(!q.userData.light&&q.transparent!==(bProg>.002)){q.transparent=bProg>.002;q.needsUpdate=true}})}}lifeT-=dt;if(lifeT>0)return;lifeT=.3;BARS.forEach((e,i)=>lifeShow(e,beasts[i]));if(HOME.menu)zooDraw()}
-function lifeShow(box,B){box.hidden=!B;if(!B)return;const $=k=>box.querySelector(`[data-k="${k}"]`);$("who").textContent=(B.title||HOME.beast)+(B.corpse?" (died)":B.mind.asleep?" (asleep)":"");const m=B.mind,o=B.o2??1;for(const[n,v]of[["health",B.health??1],["food",m.energy],["water",m.water],["rest",1-m.tired],["air",o]]){const e=$("l_"+n);e.style.setProperty("--v",clamp(v,0,1).toFixed(3));e.lastElementChild.textContent=Math.round(clamp(v,0,1)*100)+"%"}$("l_air").hidden=!(B.wet||o<.995)}
+function lifeShow(box,B){box.hidden=wallpaper||!B;if(box.hidden)return;const $=k=>box.querySelector(`[data-k="${k}"]`);$("who").textContent=(B.title||HOME.beast)+(B.corpse?" (died)":B.mind.asleep?" (asleep)":"");const m=B.mind,o=B.o2??1;for(const[n,v]of[["health",B.health??1],["food",m.energy],["water",m.water],["rest",1-m.tired],["air",o]]){const e=$("l_"+n);e.style.setProperty("--v",clamp(v,0,1).toFixed(3));e.lastElementChild.textContent=Math.round(clamp(v,0,1)*100)+"%"}$("l_air").hidden=!(B.wet||o<.995)}
 // ---- the test field: the user puts monsters in and takes monsters and food out again. Two monsters live beside each other; they do not fight yet
 const got=new Set;let busy=false;const saveZoo=()=>{if(!TEST)localStorage["beasts."+KIND]=beasts.map(b=>b.kind).join()};
 async function spawn(id){const m=HOME.menu[id]||(HOME.menu[id]=HOME.other(id));if(m.no||busy)return false;if(beasts.length>=HOME.most){say("Two monsters is the most for this tank");return false}busy=true;say(`Getting the ${m.name} ready`);await new Promise(r=>setTimeout(r,60));const own=[],sc=Object.create(scene);sc.add=(...o)=>{own.push(...o);scene.add(...o);return sc};
@@ -1512,11 +1527,11 @@ let pan=null;cv.addEventListener("pointerdown",e=>{if(e.button!==2||held)return;
 addEventListener("pointermove",e=>{if(!pan)return;if(!(e.buttons&2)){pan=null;cv.classList.remove("hold");return}if(ZM.z<=1)return;cv.classList.add("hold");const r=cv.getBoundingClientRect(),m=1-1/ZM.z;ZM.to=ZM.z;ZM.x=clamp(pan[2]-(e.clientX-pan[0])/r.width*2/ZM.z,-m,m);ZM.y=clamp(pan[3]+(e.clientY-pan[1])/r.height*2/ZM.z,-m,m);lens();edgeN=0});
 for(const k of["pointerup","pointercancel","blur"])addEventListener(k,e=>{if(pan&&!(e.buttons&2)){pan=null;cv.classList.remove("hold")}});addEventListener("contextmenu",e=>e.preventDefault());
 let grip=false,lost=false,lostT=0;const drop=()=>{grip=lost=false;clearTimeout(lostT);up()},lose=()=>{if(grip&&!lost){lost=true;lostT=setTimeout(drop,30000)}};
-cv.addEventListener("pointerdown",e=>{if(held){drop();return}if(e.button)return;try{cv.setPointerCapture(e.pointerId)}catch{}grip=true;lost=false;down(...where(e),e);if(!held)grip=false});
+cv.addEventListener("pointerdown",e=>{if(uiLocked)return;if(held){drop();return}if(e.button)return;try{cv.setPointerCapture(e.pointerId)}catch{}grip=true;lost=false;down(...where(e),e);if(!held)grip=false});
 addEventListener("pointermove",e=>{if(!grip)return;if(lost||!(e.buttons&1))drop();else setPtr(...where(e))});
 for(const k of["pointerup","pointercancel","mouseup","click"])addEventListener(k,()=>{if(grip)drop()});
 addEventListener("blur",lose);cv.addEventListener("lostpointercapture",lose);document.addEventListener("visibilitychange",()=>{if(document.hidden)lose()});
-let uiT=0,tipT=0;addEventListener("pointermove",()=>{$("ui").classList.add("on");clearTimeout(uiT);uiT=setTimeout(function f(){if($("place").hidden)$("ui").classList.remove("on");else uiT=setTimeout(f,2500)},2500)});
+addEventListener("pointermove",()=>{if(uiLocked)return;$("ui").classList.add("on");clearTimeout(uiT);uiT=setTimeout(function f(){if(!uiLocked&&$("place").hidden)$("ui").classList.remove("on");else if(!uiLocked)uiT=setTimeout(f,2500)},2500)});
 const say=m=>{tip.textContent=m;tip.style.opacity=1;clearTimeout(tipT);tipT=setTimeout(()=>tip.style.opacity=0,6000)};
 
 // ---- iconic Monster Hunter sleeping snore bubble ("snot bubble" / hanachochin) anchored at the nose tip
